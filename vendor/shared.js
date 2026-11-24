@@ -4,11 +4,12 @@ import { $ as InstallationRequiredDetailsSchema, Et as RepoAccessTokenSchema, F 
 import { z } from "zod";
 //#region ../shared/dist/quick-scan.js
 const QUICK_SCAN = {
-	version: "quick-v1",
+	version: "quick-v2",
 	analyzers: [
 		"posture",
 		"gitleaks",
-		"osv"
+		"osv",
+		"vibe-stack"
 	],
 	scansPerMonth: 10,
 	concurrency: 1,

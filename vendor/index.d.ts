@@ -329,7 +329,7 @@ declare const ProblemSchema: z.ZodObject<{
 }, z.core.$strip>;
 type Problem = z.infer<typeof ProblemSchema>;
 declare const QUICK_SCAN: {
-  readonly version: "quick-v1";
+  readonly version: "quick-v2";
   readonly analyzers: readonly AuditAnalyzerId[];
   readonly scansPerMonth: 10;
   readonly concurrency: 1;

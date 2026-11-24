@@ -1,0 +1,48 @@
+{
+  "name": "vetkit",
+  "displayName": "vetkit",
+  "version": "0.3.2",
+  "description": "Run vetkit security and code quality audits on GitHub, Bitbucket Cloud and GitLab.com repositories, then list, explain and fix findings from Cursor's agent. Requires a vetkit API key.",
+  "author": {
+    "name": "vetkit",
+    "email": "contact@vetkit.dev"
+  },
+  "homepage": "https://vetkit.dev/en/docs/mcp/",
+  "repository": "https://github.com/vetkit/mcp",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "code-audit",
+    "secrets",
+    "sast",
+    "dependencies",
+    "supabase",
+    "mcp"
+  ],
+  "logo": "assets/logo.png",
+  "mcpServers": {
+    "vetkit": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@vetkit/mcp"
+      ],
+      "env": {
+        "VETKIT_API_KEY": "${VETKIT_API_KEY}"
+      }
+    }
+  },
+  "variables": {
+    "type": "object",
+    "properties": {
+      "VETKIT_API_KEY": {
+        "type": "string",
+        "title": "vetkit API key",
+        "description": "Create one at https://app.vetkit.dev/settings/api-keys"
+      }
+    },
+    "required": [
+      "VETKIT_API_KEY"
+    ]
+  }
+}

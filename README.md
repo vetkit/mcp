@@ -74,6 +74,13 @@ claude mcp add --transport stdio vetkit -e 'VETKIT_API_KEY=<your-api-key>' -- np
 
 Add `--scope user` to make it available in every project. Then run `/mcp` inside Claude Code to check that `vetkit` is connected.
 
+Or install it as a plugin from the [vetkit/mcp](https://github.com/vetkit/mcp) marketplace. Claude Code asks for your API key when the plugin is enabled and keeps it in your system's secure credential store (Claude Code 2.1.275 or later):
+
+```text
+/plugin marketplace add vetkit/mcp
+/plugin install vetkit@vetkit
+```
+
 ### Claude Desktop
 
 Edit `claude_desktop_config.json` (**Settings → Developer → Edit Config**):

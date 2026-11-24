@@ -941,7 +941,9 @@ describe('vetkit_run_audit', () => {
       arguments: { repo: REPO_ID, mode: 'QUICK', suites: ['quality'] },
     });
     expect(res.isError).toBe(true);
-    expect(textOf(res)).toContain('A Quick Scan always runs posture, gitleaks, osv; suites need mode "FULL"');
+    expect(textOf(res)).toContain(
+      'A Quick Scan always runs posture, gitleaks, osv, vibe-stack; suites need mode "FULL"',
+    );
     expect(created).toBe(false);
     await h.close();
   });

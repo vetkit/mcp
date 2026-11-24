@@ -1,0 +1,55 @@
+{
+  "name": "vetkit",
+  "displayName": "vetkit",
+  "version": "0.3.2",
+  "description": "Run vetkit security and code quality audits on GitHub, Bitbucket Cloud and GitLab.com repositories, then list, explain and fix findings from Claude. Requires a vetkit API key.",
+  "author": {
+    "name": "vetkit",
+    "email": "contact@vetkit.dev",
+    "url": "https://vetkit.dev"
+  },
+  "homepage": "https://vetkit.dev/en/docs/mcp/",
+  "repository": "https://github.com/vetkit/mcp",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "code-audit",
+    "secrets",
+    "sast",
+    "dependencies",
+    "supabase",
+    "mcp"
+  ],
+  "icon": "./assets/logo.png",
+  "documentationUrl": "https://vetkit.dev/en/docs/mcp/",
+  "supportUrl": "https://github.com/vetkit/mcp/issues",
+  "privacyPolicyUrl": "https://vetkit.dev/en/privacy/",
+  "termsOfServiceUrl": "https://vetkit.dev/en/terms/",
+  "network": {
+    "hosts": [
+      "api.vetkit.dev",
+      "registry.npmjs.org"
+    ]
+  },
+  "mcpServers": {
+    "vetkit": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@vetkit/mcp"
+      ],
+      "env": {
+        "VETKIT_API_KEY": "${user_config.api_key}"
+      }
+    }
+  },
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "vetkit API key",
+      "description": "Create one at https://app.vetkit.dev/settings/api-keys. It is stored in your system's secure credential store.",
+      "required": true,
+      "sensitive": true
+    }
+  }
+}

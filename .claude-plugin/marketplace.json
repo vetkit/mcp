@@ -1,0 +1,17 @@
+{
+  "name": "vetkit",
+  "description": "The vetkit plugin for Claude Code: repository security and code quality audits through the vetkit MCP server.",
+  "owner": {
+    "name": "vetkit",
+    "email": "contact@vetkit.dev",
+    "url": "https://vetkit.dev"
+  },
+  "plugins": [
+    {
+      "name": "vetkit",
+      "source": "./",
+      "category": "security",
+      "tags": ["security", "code-audit", "mcp"]
+    }
+  ]
+}
