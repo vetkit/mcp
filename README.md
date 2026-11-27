@@ -1,5 +1,7 @@
 # @vetkit/mcp
 
+[![vetkit/mcp MCP server](https://glama.ai/mcp/servers/vetkit/mcp/badges/score.svg)](https://glama.ai/mcp/servers/vetkit/mcp)
+
 [Model Context Protocol](https://modelcontextprotocol.io) server for [vetkit](https://vetkit.dev). It lets any stdio-capable MCP client — including Cursor, VS Code / GitHub Copilot, Codex, Claude Code and Claude Desktop — connect GitHub, Bitbucket Cloud and GitLab.com repositories, run vetkit code audits and read findings and reports, all from your editor or chat. Audits offer five scored suites, together or on their own: **Security** (exposed credentials, leaked secrets, vulnerable dependencies, SAST), **Code quality** (bug risks and code smells, complexity, duplicated code, test maturity, documentation, repository health), **Sustainability** (dependency licenses, deprecated or outdated dependencies, maintenance activity), **AI code risks** (hallucinated packages, unfinished code, app platform pitfalls, LLM and agent security, plus an informational AI authorship signal) and **Production readiness** (resilience, database usage and operational readiness). Two additional opt-in suites are unscored: **Privacy & Data Protection** is a beta source review, not a GDPR/KVKK compliance certificate; **Git history** samples commits, contributor activity and change hotspots, not productivity or measured speedups.
 
 ```text
