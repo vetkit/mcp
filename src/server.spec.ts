@@ -132,7 +132,13 @@ const catalog = (unavailable: string[] = []): AnalyzerCatalogResponse => {
       used: 0,
       resetsAt: '2026-12-01T00:00:00.000Z',
     },
-    credits: { balance: 3, reserved: 0, available: 3, fullScanCost: 1 },
+    credits: {
+      balanceMicroUsd: 3_000_000,
+      reservedMicroUsd: 0,
+      availableMicroUsd: 3_000_000,
+      fullScanPriceMicroUsd: 1_000_000,
+      monthlyFreeMicroUsd: 10_000_000,
+    },
     suites: SUITES.map((id) => ({ ...SUITE_INFO[id] })),
     analyzers,
     defaults: analyzers.filter((a) => a.available && a.defaultEnabled).map((a) => a.id),
@@ -972,7 +978,51 @@ describe('vetkit_run_audit', () => {
     await h.close();
   });
 
-  it('explains how to get credits when a full scan is refused with INSUFFICIENT_CREDITS', async () => {
+  it('explains the usage balance when a full scan is refused with INSUFFICIENT_CREDITS', async () => {
+    msw.use(
+      http.post(`${ORG}/audits`, () =>
+        HttpResponse.json(
+          {
+            ...problem(402, 'INSUFFICIENT_CREDITS', 'This needs $1.00; $0.50 of balance is available.'),
+            details: {
+              requiredMicroUsd: 1_000_000,
+              balanceMicroUsd: 1_500_000,
+              reservedMicroUsd: 1_000_000,
+              availableMicroUsd: 500_000,
+              fullScanPriceMicroUsd: 1_000_000,
+              monthlyFreeMicroUsd: 10_000_000,
+              required: 1,
+              balance: 1,
+              reserved: 1,
+              available: 0,
+              fullScanCost: 1,
+            },
+          },
+          { status: 402 },
+        ),
+      ),
+    );
+    const h = await connect({ orgId: ORG_ID });
+    const res = await h.client.callTool({
+      name: 'vetkit_run_audit',
+      arguments: { repo: REPO_ID, mode: 'FULL', wait: false },
+    });
+    expect(res.isError).toBe(true);
+    const text = textOf(res);
+    expect(text).toContain('402 INSUFFICIENT_CREDITS');
+    expect(text).toContain(
+      'This needs $1.00 of usage balance; $0.50 available ($1.00 reserved by scans still queued or running).',
+    );
+    expect(text).toContain('A full scan costs $1.00 from the usage balance');
+    expect(text).toContain('mode "QUICK"');
+    expect(text).toContain('a balance below $10.00 is restored to $10.00');
+    expect(text).toContain('request more balance ($5, $10, $25)');
+    expect(text).not.toMatch(/credit\b|credits\b/);
+    expect(text).not.toMatch(/\bPro\b|upgrade|plan/i);
+    await h.close();
+  });
+
+  it('explains a 402 from a server released before the dollar balance with the legacy full-scan counts', async () => {
     msw.use(
       http.post(`${ORG}/audits`, () =>
         HttpResponse.json(
@@ -991,11 +1041,10 @@ describe('vetkit_run_audit', () => {
     });
     expect(res.isError).toBe(true);
     const text = textOf(res);
-    expect(text).toContain('402 INSUFFICIENT_CREDITS');
-    expect(text).toContain('This needs 1 credit; 0 available (1 reserved by scans still queued or running).');
+    expect(text).toContain(
+      'This needs 1 full scan of balance; 0 full scans available (1 full scan reserved by scans still queued or running).',
+    );
     expect(text).toContain('mode "QUICK"');
-    expect(text).toContain('request more credits');
-    expect(text).not.toMatch(/\bPro\b|upgrade|plan/i);
     await h.close();
   });
 

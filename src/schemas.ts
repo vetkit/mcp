@@ -1,3 +1,4 @@
+import { FULL_SCAN_PRICE_MICRO_USD, formatUsd } from '#vendor/shared';
 import { z } from 'zod';
 
 import type {
@@ -36,10 +37,14 @@ export const AuditOutputSchema = z.object({
   commitSha: z.string(),
   mode: z
     .enum(['QUICK', 'FULL'])
-    .describe('QUICK: free monthly Quick Scan with fixed checks; FULL: full scan that costs 1 credit'),
+    .describe(
+      `QUICK: free monthly Quick Scan with fixed checks; FULL: full scan that costs ${formatUsd(FULL_SCAN_PRICE_MICRO_USD)} from the usage balance`,
+    ),
   credited: z
     .boolean()
-    .describe('A credit was reserved for this audit (spent when its complete report is saved)'),
+    .describe(
+      'The full scan price was reserved from the usage balance for this audit (charged when its complete report is saved)',
+    ),
   excludeAssets: z.boolean().describe('Media files were not downloaded or scanned'),
   analyzers: z
     .array(z.string())

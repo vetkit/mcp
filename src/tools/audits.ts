@@ -8,7 +8,8 @@ import {
   type AuditMode,
   AuditModeSchema,
   CreateAuditInputSchema,
-  FULL_SCAN_COST_CREDITS,
+  formatUsd,
+  FULL_SCAN_PRICE_MICRO_USD,
   QUICK_SCAN,
   isTerminalAuditStatus,
   parseRepoUrl,
@@ -41,6 +42,7 @@ import { findRepoByFullName, installRequired, installText } from './repo-lookup.
 import type { Extra, ToolContext } from './context.js';
 
 const POLL_MAX_CONSECUTIVE_ERRORS = 5;
+const FULL_SCAN_PRICE = formatUsd(FULL_SCAN_PRICE_MICRO_USD);
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -184,7 +186,7 @@ export function registerAuditTools(ctx: ToolContext): void {
       description:
         'Run a vetkit code audit on a GitHub, Bitbucket Cloud or GitLab.com repository and return applicable grades, score and finding counts. Privacy & Data Protection is an opt-in beta unscored review, not a GDPR/KVKK compliance certificate. Git history is an opt-in unscored sample of commits, contributors, daily activity, churn and performance intent; not a productivity score or measured speedup. ' +
         `Security checks: ${checksBySuite('SECURITY')}. Code quality checks: ${checksBySuite('QUALITY')}. Sustainability checks: ${checksBySuite('SUSTAINABILITY')}. AI code risks checks: ${checksBySuite('AI_RISKS')}. Production readiness checks: ${checksBySuite('PRODUCTION')}. ` +
-        `Two modes: mode "QUICK" is a free Quick Scan (${QUICK_SCAN.scansPerMonth} per month per workspace owner) that always runs ${QUICK_SCAN.analyzers.join(', ')} on the latest commit of the default branch without media files; mode "FULL" is a full scan that costs ${FULL_SCAN_COST_CREDITS} credit (charged to the workspace owner for API keys, reserved while it runs and only spent when the complete report is saved) and may choose any branch, commit and checks. ` +
+        `Two modes: mode "QUICK" is a free Quick Scan (${QUICK_SCAN.scansPerMonth} per month per workspace owner) that always runs ${QUICK_SCAN.analyzers.join(', ')} on the latest commit of the default branch without media files; mode "FULL" is a full scan that costs ${FULL_SCAN_PRICE} from the usage balance (charged to the workspace owner for API keys, reserved while it runs and only charged when the complete report is saved) and may choose any branch, commit and checks. ` +
         'When mode is omitted, a Quick Scan runs unless ref, suites or analyzers are given, which need a full scan. ' +
         "In a full scan the repository's default checks run unless suites or analyzers choose others. " +
         'The repository can be given as a vetkit repository id, "owner/name" for GitHub or a GitHub/Bitbucket Cloud/GitLab.com URL; it is connected automatically if needed. Connect private Bitbucket or GitLab repositories first with vetkit_connect_repo and accessToken; this tool does not accept a token. ' +
@@ -192,7 +194,7 @@ export function registerAuditTools(ctx: ToolContext): void {
       inputSchema: {
         repo: RepoIdOrRef,
         mode: AuditModeSchema.optional().describe(
-          `QUICK: free monthly Quick Scan (fixed checks, latest commit of the default branch). FULL: full scan, costs ${FULL_SCAN_COST_CREDITS} credit. Defaults to QUICK, or FULL when ref, suites or analyzers are given.`,
+          `QUICK: free monthly Quick Scan (fixed checks, latest commit of the default branch). FULL: full scan, costs ${FULL_SCAN_PRICE} from the usage balance. Defaults to QUICK, or FULL when ref, suites or analyzers are given.`,
         ),
         ref: CreateAuditInputSchema.shape.ref.describe(
           "Branch, tag or commit SHA to audit (full scan). Defaults to the ref in the URL, or the repository's default branch.",
@@ -292,7 +294,7 @@ export function registerAuditTools(ctx: ToolContext): void {
           requestedMode ?? (effectiveRef !== undefined || suites || analyzers ? 'FULL' : 'QUICK');
         if (mode === 'QUICK' && suites) {
           throw new ToolInputError(
-            `A Quick Scan always runs ${QUICK_SCAN.analyzers.join(', ')}; suites need mode "FULL" (${FULL_SCAN_COST_CREDITS} credit).`,
+            `A Quick Scan always runs ${QUICK_SCAN.analyzers.join(', ')}; suites need mode "FULL" (${FULL_SCAN_PRICE}).`,
           );
         }
         const selection =
@@ -306,7 +308,7 @@ export function registerAuditTools(ctx: ToolContext): void {
           } at ${effectiveRef !== undefined ? `ref "${sanitizeLine(effectiveRef)}"` : 'the default ref'}.`,
           mode === 'QUICK'
             ? "Mode: Quick Scan (free, uses one of the workspace owner's monthly Quick Scans)."
-            : `Mode: full scan (costs ${FULL_SCAN_COST_CREDITS} credit, charged to the workspace owner for API keys; released if the scan does not complete).`,
+            : `Mode: full scan (costs ${FULL_SCAN_PRICE} from the usage balance, charged to the workspace owner for API keys; released if the scan does not complete).`,
           `Checks: ${selection ? selection.join(', ') : mode === 'QUICK' ? QUICK_SCAN.analyzers.join(', ') : "the repository's default checks"}.`,
           repositoryId === null
             ? 'The repository is not connected yet and will be connected to your vetkit organization first.'

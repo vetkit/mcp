@@ -5,6 +5,17 @@ All notable changes to `@vetkit/mcp` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+### Changed
+
+- Credits are replaced by a usage balance in US dollars. Tool descriptions, confirmation prompts and audit results
+  show the full scan price from the balance ($1.00) instead of "1 credit".
+- A `402 INSUFFICIENT_CREDITS` error now states the needed and available balance in dollars (`requiredMicroUsd`,
+  `availableMicroUsd`), mentions the monthly top-up and the amounts the workspace owner can request ($5, $10, $25).
+  Against an older vetkit server that only sends the legacy `required` / `available` fields, the error counts full
+  scans as before.
+
 ## [0.3.2] - 2026-11-14
 
 ### Security

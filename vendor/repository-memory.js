@@ -883,24 +883,42 @@ const RepoAccessTokenSchema = z.string().trim().min(20).max(255).regex(/^[A-Za-z
 z.object({ id: Id });
 //#endregion
 //#region ../shared/dist/credits.js
-const FULL_SCAN_COST_CREDITS = 1;
-const MAX_CREDIT_BALANCE = 1e3;
-const CREDIT_REQUEST_AMOUNTS = [
-	1,
-	3,
-	5
+const MICRO_USD_PER_USD = 1e6;
+const MICRO_USD_PER_CENT = 1e4;
+const FULL_SCAN_PRICE_MICRO_USD = 1 * MICRO_USD_PER_USD;
+const MONTHLY_FREE_BALANCE_MICRO_USD = 10 * MICRO_USD_PER_USD;
+const MAX_BALANCE_MICRO_USD = 1e3 * MICRO_USD_PER_USD;
+const BALANCE_REQUEST_AMOUNTS_MICRO_USD = [
+	5 * MICRO_USD_PER_USD,
+	10 * MICRO_USD_PER_USD,
+	25 * MICRO_USD_PER_USD
 ];
 const CreditReasonSchema = z.enum([
 	"STARTER",
+	"MONTHLY_REFILL",
 	"REFERRAL",
 	"ADMIN_GRANT",
 	"ADMIN_ADJUSTMENT",
 	"REQUEST_APPROVED",
 	"FULL_SCAN",
 	"DAST_UPLOAD",
-	"MIGRATION"
+	"MIGRATION",
+	"AI_FIX",
+	"AI_TRIAGE"
 ]);
+const MicroUsd = z.number().int();
 const CreditBalanceSchema = z.object({
+	balanceMicroUsd: MicroUsd,
+	reservedMicroUsd: MicroUsd.nonnegative(),
+	availableMicroUsd: MicroUsd.nonnegative(),
+	fullScanPriceMicroUsd: MicroUsd.positive(),
+	monthlyFreeMicroUsd: MicroUsd.nonnegative()
+});
+function formatUsd(microUsd) {
+	const digits = microUsd % 1e4 === 0 ? 2 : 4;
+	return `${microUsd < 0 ? "-" : ""}$${(Math.abs(microUsd) / MICRO_USD_PER_USD).toFixed(digits)}`;
+}
+const LegacyCreditBalanceSchema = z.object({
 	balance: z.number().int(),
 	reserved: z.number().int().nonnegative(),
 	available: z.number().int().nonnegative(),
@@ -2285,6 +2303,74 @@ const StepLogsSchema = z.object({
 	logs: z.string(),
 	truncated: z.boolean()
 });
+//#endregion
+//#region ../shared/dist/contracts/ai-fix.js
+const PLATFORM_AI_PROVIDER = "vetkit";
+const AiFixProviderSchema = z.union([AiProviderSchema, z.literal(PLATFORM_AI_PROVIDER)]);
+z.object({ provider: AiFixProviderSchema.optional() }).strict();
+const PlatformAiFixStatusSchema = z.object({
+	enabled: z.boolean(),
+	priceMicroUsd: z.number().int().nonnegative(),
+	availableMicroUsd: z.number().int().nonnegative().nullable(),
+	remainingToday: z.number().int().nonnegative()
+});
+const AI_FIX_LIMITS = {
+	windowLines: 60,
+	maxChangedLines: 40,
+	maxFileChars: 128e3
+};
+const AiFixReplacementSchema = z.object({
+	startLine: z.number().int().min(1),
+	endLine: z.number().int().min(1),
+	newText: z.string().max(2e4)
+}).strict().refine((r) => r.endLine >= r.startLine, "endLine must not precede startLine");
+z.object({
+	replacements: z.array(AiFixReplacementSchema).min(1).max(10),
+	explanation: z.string().trim().min(1).max(2e3),
+	confidence: z.enum([
+		"high",
+		"medium",
+		"low"
+	])
+}).strict();
+const AiFixVerificationSchema = z.object({
+	status: z.enum([
+		"VERIFIED",
+		"FAILED",
+		"NOT_RUN"
+	]),
+	analyzer: z.string().max(50).nullable(),
+	detail: z.string().max(500)
+});
+const AiFixPreviewSchema = z.object({
+	findingId: Id,
+	path: z.string().min(1).max(300),
+	expectedCommitSha: z.string().regex(/^[a-f0-9]{40}$/),
+	expectedBlobSha: z.string().regex(/^[a-f0-9]{40}$/),
+	content: z.string().max(AI_FIX_LIMITS.maxFileChars),
+	diff: z.string().max(2e5),
+	explanation: z.string().max(2e3),
+	confidence: z.enum([
+		"high",
+		"medium",
+		"low"
+	]),
+	provider: z.union([AiFixProviderSchema, z.literal("rule")]),
+	model: z.string().max(160).nullable(),
+	verification: AiFixVerificationSchema,
+	chargedMicroUsd: z.number().int().nonnegative().default(0)
+});
+z.enum([
+	"NO_AI_CONNECTION",
+	"UNSUPPORTED_FINDING",
+	"FILE_TOO_LARGE",
+	"INVALID_MODEL_OUTPUT",
+	"NO_FIX_PROPOSED",
+	"PATCH_OUT_OF_WINDOW",
+	"VERIFICATION_FAILED",
+	"PLATFORM_AI_UNAVAILABLE",
+	"PLATFORM_AI_LIMIT"
+]);
 const AiTriageVerdictSchema = z.enum([
 	"LIKELY_TRUE_POSITIVE",
 	"LIKELY_FALSE_POSITIVE",
@@ -2301,13 +2387,18 @@ const AiTriageSchema = z.object({
 	overriddenBy: z.literal("USER").optional()
 });
 const TRIAGE_MAX_FINDINGS = 20;
-z.object({ findingIds: z.array(Id).min(1).max(20).refine((ids) => new Set(ids).size === ids.length, "findingIds must be unique") });
+z.object({
+	findingIds: z.array(Id).min(1).max(20).refine((ids) => new Set(ids).size === ids.length, "findingIds must be unique"),
+	provider: z.literal(PLATFORM_AI_PROVIDER).optional()
+});
 const TriageSkipReasonSchema = z.enum([
 	"NOT_ELIGIBLE",
 	"SOURCE_UNAVAILABLE",
 	"INVALID_RESPONSE",
 	"UNGROUNDED",
-	"PROVIDER_ERROR"
+	"PROVIDER_ERROR",
+	"PLATFORM_LIMIT",
+	"INSUFFICIENT_BALANCE"
 ]);
 const TriageFindingResultSchema = z.object({
 	findingId: Id,
@@ -2318,7 +2409,20 @@ const TriageFindingResultSchema = z.object({
 	]),
 	reason: TriageSkipReasonSchema.optional(),
 	triage: AiTriageSchema.nullable(),
-	priority: z.number().int().min(0).max(100).optional()
+	priority: z.number().int().min(0).max(100).optional(),
+	chargedMicroUsd: z.number().int().nonnegative().default(0)
+});
+const ReviewCount = z.number().int().nonnegative();
+const AiReviewSummarySchema = z.object({
+	eligible: ReviewCount,
+	reviewed: ReviewCount,
+	verdicts: z.object({
+		LIKELY_FALSE_POSITIVE: ReviewCount,
+		LIKELY_TRUE_POSITIVE: ReviewCount,
+		UNSURE: ReviewCount
+	}),
+	pending: ReviewCount,
+	pendingIds: z.array(Id).max(500)
 });
 const TriageFindingsResultSchema = z.array(TriageFindingResultSchema);
 const AiTriageSettingsSchema = z.object({
@@ -4998,4 +5102,4 @@ const RepositoryMemoryResponseSchema = z.object({
 	})).max(3)
 });
 //#endregion
-export { InstallationRequiredDetailsSchema as $, PageQuerySchema as $t, providerResponseSchema as A, LOCALES as At, AiTriageSettingsSchema as B, AccountTypeSchema as Bt, rubricEvaluationReportSchema as C, GithubId as Ct, evaluationCaseSchema as D, LocaleSchema as Dt, assertionSchema as E, RepoAccessTokenSchema as Et, StandardsReportSchema as F, SUITES as Ft, AuditModeSchema as G, FindingStatusSchema as Gt, TRIAGE_MAX_FINDINGS as H, ApiKeyScopeSchema as Ht, STANDARD_IDS as I, SUITE_ANALYZERS as It, StepLogsSchema as J, RoleSchema as Jt, AuditSchema as K, GradeSchema as Kt, buildStandardsReport as L, SUITE_INFO as Lt, VerificationStatusSchema as M, ANALYZER_CATALOG as Mt, PortfolioStandardsSchema as N, AUDIT_ANALYZER_IDS as Nt, evaluationDatasetSchema as O, GIT_HISTORY_CAVEAT as Ot, StandardIdSchema as P, AuditAnalyzerIdSchema as Pt, RepoMonitoringSchema as Q, PAGE_LIMIT_MAX as Qt, AI_TRIAGE_DEFAULT_SETTINGS as R, SuiteSchema as Rt, EvaluationRunSchema as S, MAX_CREDIT_BALANCE as St, MAX_EVALUATION_CELLS as T, IsoDate as Tt, TriageFindingResultSchema as U, CATEGORIES as Ut, AiTriageVerdictSchema as V, ApiKeyEnvSchema as Vt, TriageFindingsResultSchema as W, CategorySchema as Wt, OrgMonitoringSettingsSchema as X, SeveritySchema as Xt, ExecutiveSummarySettingsSchema as Y, SEVERITIES as Yt, RepoMonitoringScheduleSchema as Z, isTerminalAuditStatus as Zt, ScanChangesResultSchema as _, exceptionRefinements as _t, WorkPrioritySchema as a, PRIVACY_CAVEAT as at, EvaluationScheduleTrendPointSchema as b, CreditReasonSchema as bt, AGENT_CHECK_MAX_CHANGE_BYTES as c, PrReviewStatusFilterSchema as ct, AgentChangeFileSchema as d, PullRequestReviewSchema as dt, csvEnum as en, RepoRefsSchema as et, AgentCheckEcosystemSchema as f, SupplyFeedStatusSchema as ft, ScanChangesInputSchema as g, VetkitPolicySchema as gt, CheckPackagesInputSchema as h, PolicyExceptionRuleSchema as ht, WorkItemSchema as i, SuiteScoresSchema as it, canonicalEvaluationValue as j, ProblemSchema as jt, evaluationSuiteSchema as k, GithubWebUrlSchema as kt, AGENT_CHECK_MAX_FILES as l, PrSupplyExceptionInputSchema as lt, AgentCheckResultSchema as m, PolicyExceptionBaseSchema as mt, RepositoryMemoryResponseSchema as n, queryBool as nn, ReportCountsSchema as nt, WorkStatsSchema as o, AiProviderSchema as ot, AgentCheckPackageSchema as p, POLICY_FILE_NAME as pt, CreateAuditInputSchema as q, OrgKindSchema as qt, WorkActivitySchema as r, ReportSchema as rt, WorkStatusSchema as s, OrgPullRequestReviewSchema as st, RepositoryMemoryFormatSchema as t, pageOf as tn, RepositorySchema as tt, AGENT_CHECK_MAX_PACKAGES as u, PrSupplyExceptionRevokeInputSchema as ut, EVALUATION_RUN_PAGE_SIZE as v, CREDIT_REQUEST_AMOUNTS as vt, evaluationResultSchema as w, Id as wt, EvaluationRunListItemSchema as x, FULL_SCAN_COST_CREDITS as xt, EvaluationScheduleSchema as y, CreditBalanceSchema as yt, AiTriageSchema as z, isAuditAnalyzerId as zt };
+export { OrgMonitoringSettingsSchema as $, GradeSchema as $t, providerResponseSchema as A, GithubId as At, AiTriageSchema as B, AUDIT_ANALYZER_IDS as Bt, rubricEvaluationReportSchema as C, CreditReasonSchema as Ct, evaluationCaseSchema as D, MICRO_USD_PER_CENT as Dt, assertionSchema as E, MAX_BALANCE_MICRO_USD as Et, StandardsReportSchema as F, GIT_HISTORY_CAVEAT as Ft, TriageFindingsResultSchema as G, SuiteSchema as Gt, AiTriageVerdictSchema as H, SUITES as Ht, STANDARD_IDS as I, GithubWebUrlSchema as It, AuditModeSchema as J, ApiKeyEnvSchema as Jt, AiFixPreviewSchema as K, isAuditAnalyzerId as Kt, buildStandardsReport as L, LOCALES as Lt, VerificationStatusSchema as M, IsoDate as Mt, PortfolioStandardsSchema as N, RepoAccessTokenSchema as Nt, evaluationDatasetSchema as O, MONTHLY_FREE_BALANCE_MICRO_USD as Ot, StandardIdSchema as P, LocaleSchema as Pt, ExecutiveSummarySettingsSchema as Q, FindingStatusSchema as Qt, AI_TRIAGE_DEFAULT_SETTINGS as R, ProblemSchema as Rt, EvaluationRunSchema as S, CreditBalanceSchema as St, MAX_EVALUATION_CELLS as T, LegacyCreditBalanceSchema as Tt, TRIAGE_MAX_FINDINGS as U, SUITE_ANALYZERS as Ut, AiTriageSettingsSchema as V, AuditAnalyzerIdSchema as Vt, TriageFindingResultSchema as W, SUITE_INFO as Wt, CreateAuditInputSchema as X, CATEGORIES as Xt, AuditSchema as Y, ApiKeyScopeSchema as Yt, StepLogsSchema as Z, CategorySchema as Zt, ScanChangesResultSchema as _, PolicyExceptionBaseSchema as _t, WorkPrioritySchema as a, PAGE_LIMIT_MAX as an, ReportCountsSchema as at, EvaluationScheduleTrendPointSchema as b, exceptionRefinements as bt, AGENT_CHECK_MAX_CHANGE_BYTES as c, pageOf as cn, PRIVACY_CAVEAT as ct, AgentChangeFileSchema as d, PrReviewStatusFilterSchema as dt, OrgKindSchema as en, RepoMonitoringScheduleSchema as et, AgentCheckEcosystemSchema as f, PrSupplyExceptionInputSchema as ft, ScanChangesInputSchema as g, POLICY_FILE_NAME as gt, CheckPackagesInputSchema as h, SupplyFeedStatusSchema as ht, WorkItemSchema as i, isTerminalAuditStatus as in, RepositorySchema as it, canonicalEvaluationValue as j, Id as jt, evaluationSuiteSchema as k, formatUsd as kt, AGENT_CHECK_MAX_FILES as l, queryBool as ln, AiProviderSchema as lt, AgentCheckResultSchema as m, PullRequestReviewSchema as mt, RepositoryMemoryResponseSchema as n, SEVERITIES as nn, InstallationRequiredDetailsSchema as nt, WorkStatsSchema as o, PageQuerySchema as on, ReportSchema as ot, AgentCheckPackageSchema as p, PrSupplyExceptionRevokeInputSchema as pt, PlatformAiFixStatusSchema as q, AccountTypeSchema as qt, WorkActivitySchema as r, SeveritySchema as rn, RepoRefsSchema as rt, WorkStatusSchema as s, csvEnum as sn, SuiteScoresSchema as st, RepositoryMemoryFormatSchema as t, RoleSchema as tn, RepoMonitoringSchema as tt, AGENT_CHECK_MAX_PACKAGES as u, OrgPullRequestReviewSchema as ut, EVALUATION_RUN_PAGE_SIZE as v, PolicyExceptionRuleSchema as vt, evaluationResultSchema as w, FULL_SCAN_PRICE_MICRO_USD as wt, EvaluationRunListItemSchema as x, BALANCE_REQUEST_AMOUNTS_MICRO_USD as xt, EvaluationScheduleSchema as y, VetkitPolicySchema as yt, AiReviewSummarySchema as z, ANALYZER_CATALOG as zt };

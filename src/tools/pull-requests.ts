@@ -1,4 +1,9 @@
-import { PrReviewStatusFilterSchema, type PullRequestReview } from '#vendor/shared';
+import {
+  formatUsd,
+  FULL_SCAN_PRICE_MICRO_USD,
+  PrReviewStatusFilterSchema,
+  type PullRequestReview,
+} from '#vendor/shared';
 import { z } from 'zod';
 
 import { cell, formatLocation, sanitizeText, shortSha, table, truncateText, untrusted } from '../format.js';
@@ -118,7 +123,7 @@ const NOT_FOUND_REASONS = [
   'vetkit has no review for this pull request. Explain the likely reasons to the user instead of retrying:',
   '- The PR comes from a fork of an outside contributor (no write access): vetkit does not review it automatically. Its "vetkit / PR Delta Review" check shows "Waiting for a maintainer to start the review" (action_required). A maintainer starts the review by commenting `/vetkit review` on the PR; every new push needs a new approval.',
   '- The PR is a draft, or it was opened before PR reviews were enabled for the repository (Repository settings > Review pull requests). Draft PRs are reviewed once marked ready.',
-  '- The repository is not connected through the GitHub App or GitLab/Bitbucket integration that delivers PR webhooks, or the workspace owner had no credit available for the review (each PR review is a full scan that costs the owner 1 credit).',
+  `- The repository is not connected through the GitHub App or GitLab/Bitbucket integration that delivers PR webhooks, or the workspace owner's usage balance could not pay for the review (each PR review is a full scan that costs the owner ${formatUsd(FULL_SCAN_PRICE_MICRO_USD)}).`,
   '- The number belongs to another repository, or the review was created very recently and has not been recorded yet.',
 ].join('\n');
 

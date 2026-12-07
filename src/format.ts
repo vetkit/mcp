@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import {
   ANALYZER_CATALOG,
   type AnalyzerCatalogResponse,
+  FULL_SCAN_PRICE_MICRO_USD,
+  formatUsd,
   type Audit,
   type AuditStep,
   type Finding,
@@ -240,7 +242,7 @@ export function formatAudit(audit: Audit, url: string): string {
     `Status: ${audit.status}`,
     audit.mode === 'QUICK'
       ? 'Mode: Quick Scan (free monthly allowance)'
-      : `Mode: Full scan${audit.credited ? ' (1 credit)' : ''}`,
+      : `Mode: Full scan${audit.credited ? ` (${formatUsd(FULL_SCAN_PRICE_MICRO_USD)} from the usage balance)` : ''}`,
   ];
   if (audit.excludeAssets) lines.push('Media files: not downloaded (excludeAssets)');
   if (audit.summary) {

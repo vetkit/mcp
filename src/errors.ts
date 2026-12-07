@@ -1,5 +1,12 @@
 import { VetkitApiError, VetkitNetworkError } from '#vendor/api-client';
-import { CREDIT_REQUEST_AMOUNTS, InstallationRequiredDetailsSchema, QUICK_SCAN } from '#vendor/shared';
+import {
+  BALANCE_REQUEST_AMOUNTS_MICRO_USD,
+  FULL_SCAN_PRICE_MICRO_USD,
+  formatUsd,
+  InstallationRequiredDetailsSchema,
+  MONTHLY_FREE_BALANCE_MICRO_USD,
+  QUICK_SCAN,
+} from '#vendor/shared';
 import { z } from 'zod';
 
 import { sanitizeLine, sanitizeText } from './format.js';
@@ -28,8 +35,17 @@ export const errorResult = (text: string): CallToolResult => ({
 
 const MAX_ISSUES = 10;
 
-/** `details` of a 402 `INSUFFICIENT_CREDITS` problem. */
-const InsufficientCreditsSchema = z.object({
+/**
+ * `details` of a 402 `INSUFFICIENT_CREDITS` problem. Current servers send US-dollar amounts in millionths
+ * (`requiredMicroUsd`, `availableMicroUsd`, `reservedMicroUsd`); servers released before the dollar balance only
+ * send `required` / `available` / `reserved` counted in full scans.
+ */
+const InsufficientBalanceSchema = z.object({
+  requiredMicroUsd: z.number().int(),
+  availableMicroUsd: z.number().int(),
+  reservedMicroUsd: z.number().int().optional(),
+});
+const LegacyInsufficientCreditsSchema = z.object({
   required: z.number().int(),
   available: z.number().int(),
   reserved: z.number().int().optional(),
@@ -40,7 +56,30 @@ const LimitDetailsSchema = z.object({ limit: z.number().int(), resetsAt: z.strin
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const QUICK_CHECKS = QUICK_SCAN.analyzers.join(', ');
-const REQUEST_AMOUNTS = CREDIT_REQUEST_AMOUNTS.join(', ');
+const FULL_SCAN_PRICE = formatUsd(FULL_SCAN_PRICE_MICRO_USD);
+const REQUEST_AMOUNTS = BALANCE_REQUEST_AMOUNTS_MICRO_USD.map((a) => formatUsd(a).replace(/\.00$/, '')).join(
+  ', ',
+);
+const MONTHLY_FREE = formatUsd(MONTHLY_FREE_BALANCE_MICRO_USD);
+
+/** The first sentence of the `INSUFFICIENT_CREDITS` hint: what is needed and what is available. */
+function insufficientBalanceLine(details: unknown): string {
+  const d = InsufficientBalanceSchema.safeParse(details);
+  if (d.success) {
+    const reserved = d.data.reservedMicroUsd
+      ? ` (${formatUsd(d.data.reservedMicroUsd)} reserved by scans still queued or running)`
+      : '';
+    return `This needs ${formatUsd(d.data.requiredMicroUsd)} of usage balance; ${formatUsd(d.data.availableMicroUsd)} available${reserved}. `;
+  }
+  const legacy = LegacyInsufficientCreditsSchema.safeParse(details);
+  if (legacy.success) {
+    const reserved = legacy.data.reserved
+      ? ` (${plural(legacy.data.reserved, 'full scan')} reserved by scans still queued or running)`
+      : '';
+    return `This needs ${plural(legacy.data.required, 'full scan')} of balance; ${plural(legacy.data.available, 'full scan')} available${reserved}. `;
+  }
+  return 'Not enough usage balance is available. ';
+}
 
 /** `details.issues` of a backend `VALIDATION_FAILED` problem (`ZodPipe`): one line per rejected field. */
 const ValidationIssuesSchema = z.object({
@@ -82,18 +121,13 @@ function hintFor(err: VetkitApiError, ctx: ErrorContext): string | null {
     // organization-setting refusal that a new key would not fix.
     case 'FORBIDDEN':
       return `vetkit refused this action for your account's role or organization settings (see the reason above); a new API key with more scopes will not change that. Ask an organization owner or administrator, or check ${ctx.appUrl}.`;
-    case 'INSUFFICIENT_CREDITS': {
-      const d = InsufficientCreditsSchema.safeParse(err.problem.details);
-      const need = d.success
-        ? `This needs ${plural(d.data.required, 'credit')}; ${d.data.available} available${d.data.reserved ? ` (${d.data.reserved} reserved by scans still queued or running)` : ''}. `
-        : 'Not enough credits are available. ';
-      return `${need}A full scan costs 1 credit, charged to the workspace owner for API keys. Run a free Quick Scan instead (vetkit_run_audit with mode "QUICK": ${QUICK_CHECKS} on the latest commit of the default branch), or have the workspace owner request more credits (${REQUEST_AMOUNTS}) in the vetkit web app (${ctx.appUrl}).`;
-    }
+    case 'INSUFFICIENT_CREDITS':
+      return `${insufficientBalanceLine(err.problem.details)}A full scan costs ${FULL_SCAN_PRICE} from the usage balance, charged to the workspace owner for API keys. Run a free Quick Scan instead (vetkit_run_audit with mode "QUICK": ${QUICK_CHECKS} on the latest commit of the default branch), wait for the monthly top-up (at the start of each UTC month a balance below ${MONTHLY_FREE} is restored to ${MONTHLY_FREE}), or have the workspace owner request more balance (${REQUEST_AMOUNTS}) in the vetkit web app (${ctx.appUrl}).`;
     case 'SCAN_QUOTA_EXCEEDED': {
       const d = LimitDetailsSchema.safeParse(err.problem.details);
       const reset =
         d.success && d.data.resetsAt ? ` They reset on ${sanitizeLine(d.data.resetsAt.slice(0, 10))}.` : '';
-      return `The workspace owner's free monthly Quick Scans are used up.${reset} Run vetkit_run_audit with mode "FULL" to start a full scan for 1 credit.`;
+      return `The workspace owner's free monthly Quick Scans are used up.${reset} Run vetkit_run_audit with mode "FULL" to start a full scan for ${FULL_SCAN_PRICE} from the usage balance.`;
     }
     case 'ORG_LIMIT_REACHED':
       return `An account can own a limited number of workspaces. Use an existing workspace or delete one you no longer need in the vetkit web app (${ctx.appUrl}).`;
@@ -107,7 +141,7 @@ function hintFor(err: VetkitApiError, ctx: ErrorContext): string | null {
         err.problem.details !== null &&
         (err.problem.details as { mode?: unknown }).mode === 'QUICK';
       return quick
-        ? `A Quick Scan always runs ${QUICK_CHECKS} on the latest commit of the default branch, without media files or AI review. To choose a branch, commit or other checks, run vetkit_run_audit with mode "FULL" (1 credit).`
+        ? `A Quick Scan always runs ${QUICK_CHECKS} on the latest commit of the default branch, without media files or AI review. To choose a branch, commit or other checks, run vetkit_run_audit with mode "FULL" (${FULL_SCAN_PRICE}).`
         : null;
     }
     case 'SESSION_REQUIRED':
