@@ -1,7 +1,7 @@
 {
   "name": "vetkit",
   "displayName": "vetkit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Run vetkit security and code quality audits on GitHub, Bitbucket Cloud and GitLab.com repositories, then list, explain and fix findings from Cursor's agent. Requires a vetkit API key.",
   "author": {
     "name": "vetkit",

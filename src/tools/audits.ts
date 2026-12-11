@@ -10,8 +10,10 @@ import {
   CreateAuditInputSchema,
   formatUsd,
   FULL_SCAN_PRICE_MICRO_USD,
-  QUICK_SCAN,
+  scanPriceMicroUsd,
+  STARTER_ANALYZERS,
   isTerminalAuditStatus,
+  LIMITS,
   parseRepoUrl,
   repositoryHtmlUrl,
   type RepoProvider,
@@ -23,6 +25,7 @@ import {
   type StandardId,
   StandardsReportSchema,
 } from '#vendor/shared';
+import { MCP_RUN_AUDIT_WAIT_SECONDS } from '#vendor/shared-mcp-setup';
 import { z } from 'zod';
 
 import { ToolInputError, toToolError } from '../errors.js';
@@ -37,12 +40,14 @@ import {
 } from '../schemas.js';
 
 import { RepoIdOrRef, AuditId } from './context.js';
-import { findRepoByFullName, installRequired, installText } from './repo-lookup.js';
+import { connectPublicGithubRepo, findRepoByFullName, installRequired, installText } from './repo-lookup.js';
 
 import type { Extra, ToolContext } from './context.js';
 
 const POLL_MAX_CONSECUTIVE_ERRORS = 5;
 const FULL_SCAN_PRICE = formatUsd(FULL_SCAN_PRICE_MICRO_USD);
+
+const WAIT = MCP_RUN_AUDIT_WAIT_SECONDS;
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -186,18 +191,18 @@ export function registerAuditTools(ctx: ToolContext): void {
       description:
         'Run a vetkit code audit on a GitHub, Bitbucket Cloud or GitLab.com repository and return applicable grades, score and finding counts. Privacy & Data Protection is an opt-in beta unscored review, not a GDPR/KVKK compliance certificate. Git history is an opt-in unscored sample of commits, contributors, daily activity, churn and performance intent; not a productivity score or measured speedup. ' +
         `Security checks: ${checksBySuite('SECURITY')}. Code quality checks: ${checksBySuite('QUALITY')}. Sustainability checks: ${checksBySuite('SUSTAINABILITY')}. AI code risks checks: ${checksBySuite('AI_RISKS')}. Production readiness checks: ${checksBySuite('PRODUCTION')}. ` +
-        `Two modes: mode "QUICK" is a free Quick Scan (${QUICK_SCAN.scansPerMonth} per month per workspace owner) that always runs ${QUICK_SCAN.analyzers.join(', ')} on the latest commit of the default branch without media files; mode "FULL" is a full scan that costs ${FULL_SCAN_PRICE} from the usage balance (charged to the workspace owner for API keys, reserved while it runs and only charged when the complete report is saved) and may choose any branch, commit and checks. ` +
-        'When mode is omitted, a Quick Scan runs unless ref, suites or analyzers are given, which need a full scan. ' +
-        "In a full scan the repository's default checks run unless suites or analyzers choose others. " +
-        'The repository can be given as a vetkit repository id, "owner/name" for GitHub or a GitHub/Bitbucket Cloud/GitLab.com URL; it is connected automatically if needed. Connect private Bitbucket or GitLab repositories first with vetkit_connect_repo and accessToken; this tool does not accept a token. ' +
-        'By default waits for the audit to finish (usually 1-3 minutes) and reports progress; set wait=false to return immediately and poll with vetkit_get_audit.',
+        `Every scan is priced by its checks from the usage balance: each check costs its share of ${FULL_SCAN_PRICE}, the price of every check with media files (code analysis and git history checks and media files count twice). It is charged to the workspace owner for API keys, reserved while it runs and only charged when the complete report is saved. Any branch, tag or commit can be scanned. ` +
+        `Mode "QUICK" runs the starter checks (${STARTER_ANALYZERS.join(', ')}) without media files for ${formatUsd(scanPriceMicroUsd(STARTER_ANALYZERS, true))}; mode "FULL" runs the repository's default checks unless suites or analyzers choose others. ` +
+        'When mode is omitted, QUICK is used unless ref, suites or analyzers are given. ' +
+        'The repository can be given as a vetkit repository id, "owner/name" for GitHub or a GitHub/Bitbucket Cloud/GitLab.com URL; it is connected automatically if needed (needs the repos:write scope). Public repositories need no GitHub App or token. For the repository open in the editor, pass the URL from `git remote get-url origin`; vetkit audits the code pushed to the provider, not local uncommitted changes. A private repository needs the vetkit GitHub App (GitHub only; the tool returns an install link) or an access token; to use a token, connect the repository first with vetkit_connect_repo and accessToken (this tool does not accept a token). ' +
+        `By default waits for the audit to finish (each run stops at ${LIMITS.auditWallClockMs / 60_000} minutes, not counting time in the queue or automatic retries; the default wait is ${WAIT.default} seconds) and reports progress; set wait=false to return immediately and poll with vetkit_get_audit.`,
       inputSchema: {
         repo: RepoIdOrRef,
         mode: AuditModeSchema.optional().describe(
-          `QUICK: free monthly Quick Scan (fixed checks, latest commit of the default branch). FULL: full scan, costs ${FULL_SCAN_PRICE} from the usage balance. Defaults to QUICK, or FULL when ref, suites or analyzers are given.`,
+          `QUICK: the starter checks without media files (${formatUsd(scanPriceMicroUsd(STARTER_ANALYZERS, true))}). FULL: the repository's default checks, or the chosen suites or analyzers, priced by their checks (at most ${FULL_SCAN_PRICE}). Defaults to QUICK, or FULL when ref, suites or analyzers are given.`,
         ),
         ref: CreateAuditInputSchema.shape.ref.describe(
-          "Branch, tag or commit SHA to audit (full scan). Defaults to the ref in the URL, or the repository's default branch.",
+          "Branch, tag or commit SHA to audit. Defaults to the ref in the URL, or the repository's default branch.",
         ),
         excludeAssets: CreateAuditInputSchema.shape.excludeAssets.describe(
           'Skip downloading media files (images, video, audio, 3D models, fonts, design files, PDFs); they are not scanned anyway. ' +
@@ -221,11 +226,11 @@ export function registerAuditTools(ctx: ToolContext): void {
         timeoutSeconds: z
           .number()
           .int()
-          .min(10)
-          .max(1800)
+          .min(WAIT.min)
+          .max(WAIT.max)
           .optional()
           .describe(
-            'Maximum seconds to wait when wait=true (default 600). The audit keeps running after a timeout.',
+            `Maximum seconds to wait when wait=true (default ${WAIT.default}). The audit keeps running after a timeout.`,
           ),
       },
       outputSchema: RunAuditOutputSchema,
@@ -252,7 +257,7 @@ export function registerAuditTools(ctx: ToolContext): void {
           suites,
           analyzers,
           wait = true,
-          timeoutSeconds = 600,
+          timeoutSeconds = WAIT.default,
         }: {
           repo: string;
           mode?: AuditMode | undefined;
@@ -294,7 +299,7 @@ export function registerAuditTools(ctx: ToolContext): void {
           requestedMode ?? (effectiveRef !== undefined || suites || analyzers ? 'FULL' : 'QUICK');
         if (mode === 'QUICK' && suites) {
           throw new ToolInputError(
-            `A Quick Scan always runs ${QUICK_SCAN.analyzers.join(', ')}; suites need mode "FULL" (${FULL_SCAN_PRICE}).`,
+            `Mode "QUICK" runs the starter checks (${STARTER_ANALYZERS.join(', ')}); suites need mode "FULL".`,
           );
         }
         const selection =
@@ -306,10 +311,10 @@ export function registerAuditTools(ctx: ToolContext): void {
               ? `${parsedRepo.provider} repository "${sanitizeLine(parsedRepo.fullName)}"`
               : `the connected repository with id ${sanitizeLine(repo)}`
           } at ${effectiveRef !== undefined ? `ref "${sanitizeLine(effectiveRef)}"` : 'the default ref'}.`,
-          mode === 'QUICK'
-            ? "Mode: Quick Scan (free, uses one of the workspace owner's monthly Quick Scans)."
-            : `Mode: full scan (costs ${FULL_SCAN_PRICE} from the usage balance, charged to the workspace owner for API keys; released if the scan does not complete).`,
-          `Checks: ${selection ? selection.join(', ') : mode === 'QUICK' ? QUICK_SCAN.analyzers.join(', ') : "the repository's default checks"}.`,
+          mode === 'QUICK' && !selection
+            ? `Cost: ${formatUsd(scanPriceMicroUsd(STARTER_ANALYZERS, true))} from the usage balance (charged to the workspace owner for API keys; released if the scan does not complete).`
+            : `Cost: priced by the checks, at most ${FULL_SCAN_PRICE}, from the usage balance (charged to the workspace owner for API keys; released if the scan does not complete).`,
+          `Checks: ${selection ? selection.join(', ') : mode === 'QUICK' ? STARTER_ANALYZERS.join(', ') : "the repository's default checks"}.`,
           repositoryId === null
             ? 'The repository is not connected yet and will be connected to your vetkit organization first.'
             : 'The repository is already connected.',
@@ -327,7 +332,13 @@ export function registerAuditTools(ctx: ToolContext): void {
           } catch (err) {
             const info = installRequired(err);
             if (!info) throw err;
-            if (!info.repositoryId) {
+            // Already connected (without the App, or under its new name after a rename): audit that repository.
+            // Otherwise a public repository connects without the App, like the web form.
+            repositoryId =
+              info.repositoryId ??
+              (await connectPublicGithubRepo(api, orgId, parsedRepo.fullName))?.id ??
+              null;
+            if (repositoryId === null) {
               return {
                 content: [{ type: 'text', text: installText(appUrl, parsedRepo.fullName, info) }],
                 structuredContent: {
@@ -337,8 +348,6 @@ export function registerAuditTools(ctx: ToolContext): void {
                 },
               };
             }
-            // Already connected (without the App, or under its new name after a rename): audit that repository.
-            repositoryId = info.repositoryId;
           }
         }
         if (repositoryId === null) throw new ToolInputError('Repository could not be resolved.');

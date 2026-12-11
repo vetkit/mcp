@@ -242,7 +242,9 @@ export function formatAudit(audit: Audit, url: string): string {
     `Status: ${audit.status}`,
     audit.mode === 'QUICK'
       ? 'Mode: Quick Scan (free monthly allowance)'
-      : `Mode: Full scan${audit.credited ? ` (${formatUsd(FULL_SCAN_PRICE_MICRO_USD)} from the usage balance)` : ''}`,
+      : audit.credited
+        ? `Cost: ${formatUsd(audit.priceMicroUsd ?? FULL_SCAN_PRICE_MICRO_USD)} from the usage balance`
+        : 'Cost: not charged',
   ];
   if (audit.excludeAssets) lines.push('Media files: not downloaded (excludeAssets)');
   if (audit.summary) {

@@ -5,6 +5,36 @@ All notable changes to `@vetkit/mcp` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+### Changed
+
+- Scans are priced by the checks they run. There is no free monthly Quick Scan and no flat $1.00 full scan any
+  more: each check costs its share of $1.00, the price of every check with media files, and the amount is paid
+  from the usage balance. Tool descriptions, confirmation prompts, error messages and the README say so.
+- `mode: "QUICK"` now means the four starter checks (`posture`, `gitleaks`, `osv`, `vibe-stack`) without media
+  files, for $0.09. It is no longer limited to a monthly allowance or to the default branch.
+- Audit results show what the scan cost (`Cost: $0.09 from the usage balance`) or `Cost: not charged`, instead
+  of the scan mode.
+- The README, server instructions and tool descriptions explain the first audit: public repositories need no App
+  or token, the repository open in the editor is audited through its git remote URL, and new keys should use the
+  "MCP server" scope preset.
+
+### Added
+
+- Dependency findings carry `recommendedFix` in the structured output: the strategy (a fix pull request, a local
+  upgrade, a base image change, removing a malicious package), the risk that the change breaks the build, the
+  files it is expected to touch and, when one is safe, the package-manager command.
+
+### Fixed
+
+- `vetkit_run_audit` and `vetkit_connect_repo` connect a public GitHub repository without the vetkit GitHub App,
+  the same way the web app's connect form does. Before, they returned a GitHub App install link even for public
+  repositories. The install link now appears only for repositories vetkit cannot read without access, together
+  with the token alternative.
+- A missing scope error names the scope (for example `repos:write` when connecting a new repository) and says how
+  to fix it: create a new key with that scope, or connect the repository once in the web app.
+
 ## [0.4.0] - 2026-12-08
 
 ### Changed

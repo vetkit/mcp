@@ -3,6 +3,11 @@
 //#region ../shared/dist/mcp-setup.js
 const MCP_PACKAGE = "@vetkit/mcp";
 const MCP_API_KEY_PLACEHOLDER = "<your-api-key>";
+const MCP_RUN_AUDIT_WAIT_SECONDS = {
+	default: 600,
+	min: 10,
+	max: 1800
+};
 function mcpServerConfig(apiKey = MCP_API_KEY_PLACEHOLDER) {
 	return {
 		command: "npx",
@@ -26,4 +31,4 @@ function mcpSetupCode(client, apiKey = MCP_API_KEY_PLACEHOLDER) {
 	}
 }
 //#endregion
-export { mcpSetupCode };
+export { MCP_RUN_AUDIT_WAIT_SECONDS, mcpSetupCode };

@@ -38,7 +38,7 @@ export const AuditOutputSchema = z.object({
   mode: z
     .enum(['QUICK', 'FULL'])
     .describe(
-      `QUICK: free monthly Quick Scan with fixed checks; FULL: full scan that costs ${formatUsd(FULL_SCAN_PRICE_MICRO_USD)} from the usage balance`,
+      `Deprecated: QUICK marks scans started before scans were priced by their checks (a free monthly Quick Scan); new scans are FULL, priced by their checks (at most ${formatUsd(FULL_SCAN_PRICE_MICRO_USD)})`,
     ),
   credited: z
     .boolean()
@@ -195,6 +195,31 @@ export const FindingOutputSchema = z.object({
   deterministicFix: DeterministicFixOutputSchema.nullable().describe(
     'Rule-provided replacement for the source range, when the analyzer supplies one (no LLM involved); null otherwise',
   ),
+  recommendedFix: z
+    .object({
+      strategy: z
+        .string()
+        .describe(
+          'UPGRADE_PR (vetkit_open_fix_pr opens it) | UPGRADE_LOCAL (run `command` or upgrade with the package manager) | BASE_IMAGE (edit the Dockerfile FROM line) | REMOVE_PACKAGE (malicious) | NO_FIX (no fixed release: replace, mitigate or accept the risk)',
+        ),
+      risk: z
+        .string()
+        .nullable()
+        .describe('LOW | MEDIUM | HIGH chance the change breaks the build; an estimate'),
+      reasons: z.array(z.string()),
+      package: z.string().nullable(),
+      from: z.string().nullable(),
+      to: z.string().nullable(),
+      files: z
+        .array(z.string())
+        .describe('Files the fix is expected to change; never edit a lockfile by hand'),
+      command: z
+        .string()
+        .nullable()
+        .describe('Package-manager command that applies the upgrade, when one is safe'),
+    })
+    .nullable()
+    .describe('Server-side recommendation for dependency findings; null for other categories'),
 });
 
 export const ListFindingsOutputSchema = z.object({
@@ -347,6 +372,18 @@ export function toFindingOutput(f: Finding): z.infer<typeof FindingOutputSchema>
     remediation: f.remediation,
     htmlUrl: f.htmlUrl,
     deterministicFix: toDeterministicFixOutput(f.deterministicFix),
+    recommendedFix: f.dependencyRemediation
+      ? {
+          strategy: f.dependencyRemediation.strategy,
+          risk: f.dependencyRemediation.risk,
+          reasons: f.dependencyRemediation.reasons,
+          package: f.dependencyRemediation.package,
+          from: f.dependencyRemediation.from,
+          to: f.dependencyRemediation.to,
+          files: f.dependencyRemediation.files,
+          command: f.dependencyRemediation.command,
+        }
+      : null,
   };
 }
 

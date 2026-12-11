@@ -3,8 +3,21 @@ import { z } from "zod";
 declare const NotificationPreferencesSchema: z.ZodObject<{
   supplyAdvisories: z.ZodBoolean;
   agentWatchAlerts: z.ZodOptional<z.ZodBoolean>;
+  scanResults: z.ZodOptional<z.ZodBoolean>;
+  productNews: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 type NotificationPreferences = z.infer<typeof NotificationPreferencesSchema>;
+declare const NotificationPreferencesViewSchema: z.ZodObject<{
+  emailSuppression: z.ZodCatch<z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+    bounce: "bounce";
+    complaint: "complaint";
+  }>>>>;
+  supplyAdvisories: z.ZodBoolean;
+  agentWatchAlerts: z.ZodOptional<z.ZodBoolean>;
+  scanResults: z.ZodOptional<z.ZodBoolean>;
+  productNews: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strip>;
+type NotificationPreferencesView = z.infer<typeof NotificationPreferencesViewSchema>;
 declare const NotificationFeedSchema: z.ZodObject<{
   items: z.ZodArray<z.ZodObject<{
     id: z.ZodUUID;
@@ -46,9 +59,9 @@ declare const CATEGORIES: readonly [
   "PRIVACY_LIFECYCLE"
 ];
 declare const CategorySchema: z.ZodEnum<{
-  SECURITY: "SECURITY";
-  SECRETS: "SECRETS";
   DEPENDENCIES: "DEPENDENCIES";
+  SECRETS: "SECRETS";
+  SECURITY: "SECURITY";
   INFRASTRUCTURE: "INFRASTRUCTURE";
   QUALITY: "QUALITY";
   MAINTAINABILITY: "MAINTAINABILITY";
@@ -89,9 +102,9 @@ declare const SeveritySchema: z.ZodEnum<{
 }>;
 type Severity = z.infer<typeof SeveritySchema>;
 declare const AuditStatusSchema: z.ZodEnum<{
+  SUCCEEDED: "SUCCEEDED";
   QUEUED: "QUEUED";
   RUNNING: "RUNNING";
-  SUCCEEDED: "SUCCEEDED";
   FAILED: "FAILED";
   CANCELLED: "CANCELLED";
 }>;
@@ -169,46 +182,46 @@ declare const AUDIT_ANALYZER_IDS: readonly [
   "ai-signal"
 ];
 declare const AuditAnalyzerIdSchema: z.ZodEnum<{
+  "ai-signal": "ai-signal";
   openapi: "openapi";
-  posture: "posture";
-  gitleaks: "gitleaks";
-  "secrets-history": "secrets-history";
   osv: "osv";
-  vendored: "vendored";
+  "dep-health": "dep-health";
+  licenses: "licenses";
+  "rust-audit": "rust-audit";
+  "base-images": "base-images";
+  "hallucinated-deps": "hallucinated-deps";
   eol: "eol";
-  "supply-chain": "supply-chain";
+  activity: "activity";
+  "git-history": "git-history";
   sast: "sast";
   "sast-community": "sast-community";
-  bandit: "bandit";
-  gosec: "gosec";
-  "rust-audit": "rust-audit";
-  iac: "iac";
-  "base-images": "base-images";
-  workflows: "workflows";
   "code-smells": "code-smells";
+  "llm-app": "llm-app";
+  resilience: "resilience";
+  "data-access": "data-access";
+  gitleaks: "gitleaks";
+  "secrets-history": "secrets-history";
   complexity: "complexity";
   duplication: "duplication";
   tests: "tests";
   docs: "docs";
   accessibility: "accessibility";
   performance: "performance";
-  hygiene: "hygiene";
-  licenses: "licenses";
-  "dep-health": "dep-health";
-  activity: "activity";
-  "git-history": "git-history";
-  "hallucinated-deps": "hallucinated-deps";
   "ai-slop": "ai-slop";
   "vibe-stack": "vibe-stack";
-  "llm-app": "llm-app";
-  resilience: "resilience";
-  "data-access": "data-access";
   operability: "operability";
+  "supply-chain": "supply-chain";
+  posture: "posture";
+  hygiene: "hygiene";
+  vendored: "vendored";
   "web-assets": "web-assets";
+  workflows: "workflows";
+  iac: "iac";
+  bandit: "bandit";
+  gosec: "gosec";
   "privacy-exposure": "privacy-exposure";
   "privacy-flows": "privacy-flows";
   "privacy-lifecycle": "privacy-lifecycle";
-  "ai-signal": "ai-signal";
 }>;
 type AuditAnalyzerId = z.infer<typeof AuditAnalyzerIdSchema>;
 interface AnalyzerInfo {
@@ -338,6 +351,8 @@ declare const QUICK_SCAN: {
   readonly wallClockMs: 180000;
   readonly cacheTtlMs: number;
 };
+declare const STARTER_ANALYZERS: readonly AuditAnalyzerId[];
+declare function scanPriceMicroUsd(analyzers: readonly AuditAnalyzerId[], excludeAssets: boolean): number;
 declare const PAGE_LIMIT_MAX = 100;
 declare const PageQuerySchema: z.ZodObject<{
   limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
@@ -350,8 +365,8 @@ interface Page<T> {
 }
 declare const RepoProviderSchema: z.ZodEnum<{
   GITHUB: "GITHUB";
-  BITBUCKET: "BITBUCKET";
   GITLAB: "GITLAB";
+  BITBUCKET: "BITBUCKET";
 }>;
 type RepoProvider = z.infer<typeof RepoProviderSchema>;
 declare const ConnectRepoInputSchema: z.ZodObject<{
@@ -381,9 +396,9 @@ declare const UpdateRepoInputSchema: z.ZodObject<{
       INFO: "INFO";
     }>>>;
     categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-      SECURITY: "SECURITY";
-      SECRETS: "SECRETS";
       DEPENDENCIES: "DEPENDENCIES";
+      SECRETS: "SECRETS";
+      SECURITY: "SECURITY";
       INFRASTRUCTURE: "INFRASTRUCTURE";
       QUALITY: "QUALITY";
       MAINTAINABILITY: "MAINTAINABILITY";
@@ -424,47 +439,47 @@ declare const UpdateRepoInputSchema: z.ZodObject<{
   }, z.core.$strip>>;
   excludeAssets: z.ZodOptional<z.ZodBoolean>;
   defaultAnalyzers: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodArray<z.ZodEnum<{
+    "ai-signal": "ai-signal";
     openapi: "openapi";
-    posture: "posture";
-    gitleaks: "gitleaks";
-    "secrets-history": "secrets-history";
     osv: "osv";
-    vendored: "vendored";
+    "dep-health": "dep-health";
+    licenses: "licenses";
+    "rust-audit": "rust-audit";
+    "base-images": "base-images";
+    "hallucinated-deps": "hallucinated-deps";
     eol: "eol";
-    "supply-chain": "supply-chain";
+    activity: "activity";
+    "git-history": "git-history";
     sast: "sast";
     "sast-community": "sast-community";
-    bandit: "bandit";
-    gosec: "gosec";
-    "rust-audit": "rust-audit";
-    iac: "iac";
-    "base-images": "base-images";
-    workflows: "workflows";
     "code-smells": "code-smells";
+    "llm-app": "llm-app";
+    resilience: "resilience";
+    "data-access": "data-access";
+    gitleaks: "gitleaks";
+    "secrets-history": "secrets-history";
     complexity: "complexity";
     duplication: "duplication";
     tests: "tests";
     docs: "docs";
     accessibility: "accessibility";
     performance: "performance";
-    hygiene: "hygiene";
-    licenses: "licenses";
-    "dep-health": "dep-health";
-    activity: "activity";
-    "git-history": "git-history";
-    "hallucinated-deps": "hallucinated-deps";
     "ai-slop": "ai-slop";
     "vibe-stack": "vibe-stack";
-    "llm-app": "llm-app";
-    resilience: "resilience";
-    "data-access": "data-access";
     operability: "operability";
+    "supply-chain": "supply-chain";
+    posture: "posture";
+    hygiene: "hygiene";
+    vendored: "vendored";
     "web-assets": "web-assets";
+    workflows: "workflows";
+    iac: "iac";
+    bandit: "bandit";
+    gosec: "gosec";
     "privacy-exposure": "privacy-exposure";
     "privacy-flows": "privacy-flows";
     "privacy-lifecycle": "privacy-lifecycle";
-    "ai-signal": "ai-signal";
-  }>>, z.ZodTransform<("openapi" | "posture" | "gitleaks" | "secrets-history" | "osv" | "vendored" | "eol" | "supply-chain" | "sast" | "sast-community" | "bandit" | "gosec" | "rust-audit" | "iac" | "base-images" | "workflows" | "code-smells" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "hygiene" | "licenses" | "dep-health" | "activity" | "git-history" | "hallucinated-deps" | "ai-slop" | "vibe-stack" | "llm-app" | "resilience" | "data-access" | "operability" | "web-assets" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle" | "ai-signal")[], ("openapi" | "posture" | "gitleaks" | "secrets-history" | "osv" | "vendored" | "eol" | "supply-chain" | "sast" | "sast-community" | "bandit" | "gosec" | "rust-audit" | "iac" | "base-images" | "workflows" | "code-smells" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "hygiene" | "licenses" | "dep-health" | "activity" | "git-history" | "hallucinated-deps" | "ai-slop" | "vibe-stack" | "llm-app" | "resilience" | "data-access" | "operability" | "web-assets" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle" | "ai-signal")[]>>>>;
+  }>>, z.ZodTransform<("ai-signal" | "openapi" | "osv" | "dep-health" | "licenses" | "rust-audit" | "base-images" | "hallucinated-deps" | "eol" | "activity" | "git-history" | "sast" | "sast-community" | "code-smells" | "llm-app" | "resilience" | "data-access" | "gitleaks" | "secrets-history" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "ai-slop" | "vibe-stack" | "operability" | "supply-chain" | "posture" | "hygiene" | "vendored" | "web-assets" | "workflows" | "iac" | "bandit" | "gosec" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle")[], ("ai-signal" | "openapi" | "osv" | "dep-health" | "licenses" | "rust-audit" | "base-images" | "hallucinated-deps" | "eol" | "activity" | "git-history" | "sast" | "sast-community" | "code-smells" | "llm-app" | "resilience" | "data-access" | "gitleaks" | "secrets-history" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "ai-slop" | "vibe-stack" | "operability" | "supply-chain" | "posture" | "hygiene" | "vendored" | "web-assets" | "workflows" | "iac" | "bandit" | "gosec" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle")[]>>>>;
   ownerLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$strip>;
 type UpdateRepoInput = z.infer<typeof UpdateRepoInputSchema>;
@@ -480,9 +495,9 @@ declare const DisconnectRepoQuerySchema: z.ZodObject<{
 type DisconnectRepoQuery = z.infer<typeof DisconnectRepoQuerySchema>;
 declare const RepoRefsQuerySchema: z.ZodObject<{
   kind: z.ZodDefault<z.ZodEnum<{
+    commit: "commit";
     branch: "branch";
     tag: "tag";
-    commit: "commit";
   }>>;
   page: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
 }, z.core.$strip>;
@@ -501,8 +516,8 @@ declare const RepositorySchema: z.ZodObject<{
   orgId: z.ZodUUID;
   provider: z.ZodDefault<z.ZodEnum<{
     GITHUB: "GITHUB";
-    BITBUCKET: "BITBUCKET";
     GITLAB: "GITLAB";
+    BITBUCKET: "BITBUCKET";
   }>>;
   providerRepoId: z.ZodString;
   githubRepoId: z.ZodNullable<z.ZodString>;
@@ -537,9 +552,9 @@ declare const RepositorySchema: z.ZodObject<{
       INFO: "INFO";
     }>>>;
     categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-      SECURITY: "SECURITY";
-      SECRETS: "SECRETS";
       DEPENDENCIES: "DEPENDENCIES";
+      SECRETS: "SECRETS";
+      SECURITY: "SECURITY";
       INFRASTRUCTURE: "INFRASTRUCTURE";
       QUALITY: "QUALITY";
       MAINTAINABILITY: "MAINTAINABILITY";
@@ -580,46 +595,46 @@ declare const RepositorySchema: z.ZodObject<{
   }, z.core.$strip>>;
   excludeAssets: z.ZodDefault<z.ZodBoolean>;
   defaultAnalyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+    "ai-signal": "ai-signal";
     openapi: "openapi";
-    posture: "posture";
-    gitleaks: "gitleaks";
-    "secrets-history": "secrets-history";
     osv: "osv";
-    vendored: "vendored";
+    "dep-health": "dep-health";
+    licenses: "licenses";
+    "rust-audit": "rust-audit";
+    "base-images": "base-images";
+    "hallucinated-deps": "hallucinated-deps";
     eol: "eol";
-    "supply-chain": "supply-chain";
+    activity: "activity";
+    "git-history": "git-history";
     sast: "sast";
     "sast-community": "sast-community";
-    bandit: "bandit";
-    gosec: "gosec";
-    "rust-audit": "rust-audit";
-    iac: "iac";
-    "base-images": "base-images";
-    workflows: "workflows";
     "code-smells": "code-smells";
+    "llm-app": "llm-app";
+    resilience: "resilience";
+    "data-access": "data-access";
+    gitleaks: "gitleaks";
+    "secrets-history": "secrets-history";
     complexity: "complexity";
     duplication: "duplication";
     tests: "tests";
     docs: "docs";
     accessibility: "accessibility";
     performance: "performance";
-    hygiene: "hygiene";
-    licenses: "licenses";
-    "dep-health": "dep-health";
-    activity: "activity";
-    "git-history": "git-history";
-    "hallucinated-deps": "hallucinated-deps";
     "ai-slop": "ai-slop";
     "vibe-stack": "vibe-stack";
-    "llm-app": "llm-app";
-    resilience: "resilience";
-    "data-access": "data-access";
     operability: "operability";
+    "supply-chain": "supply-chain";
+    posture: "posture";
+    hygiene: "hygiene";
+    vendored: "vendored";
     "web-assets": "web-assets";
+    workflows: "workflows";
+    iac: "iac";
+    bandit: "bandit";
+    gosec: "gosec";
     "privacy-exposure": "privacy-exposure";
     "privacy-flows": "privacy-flows";
     "privacy-lifecycle": "privacy-lifecycle";
-    "ai-signal": "ai-signal";
   }>>>;
   ownerLabel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
   connectedAt: z.ZodNullable<z.ZodISODateTime>;
@@ -627,9 +642,9 @@ declare const RepositorySchema: z.ZodObject<{
   lastAudit: z.ZodNullable<z.ZodObject<{
     id: z.ZodUUID;
     status: z.ZodEnum<{
+      SUCCEEDED: "SUCCEEDED";
       QUEUED: "QUEUED";
       RUNNING: "RUNNING";
-      SUCCEEDED: "SUCCEEDED";
       FAILED: "FAILED";
       CANCELLED: "CANCELLED";
     }>;
@@ -683,13 +698,13 @@ declare const RepoAccessTokenSchema: z.ZodString;
 declare const UserPreferencesSchema: z.ZodObject<{
   locale: z.ZodNullable<z.ZodEnum<{
     en: "en";
-    tr: "tr";
     de: "de";
     es: "es";
     fr: "fr";
     it: "it";
     pt: "pt";
     ru: "ru";
+    tr: "tr";
   }>>;
   theme: z.ZodNullable<z.ZodEnum<{
     light: "light";
@@ -711,13 +726,13 @@ type UserPreferences = z.infer<typeof UserPreferencesSchema>;
 declare const UpdateUserPreferencesInputSchema: z.ZodObject<{
   locale: z.ZodOptional<z.ZodEnum<{
     en: "en";
-    tr: "tr";
     de: "de";
     es: "es";
     fr: "fr";
     it: "it";
     pt: "pt";
     ru: "ru";
+    tr: "tr";
   }>>;
   theme: z.ZodOptional<z.ZodEnum<{
     light: "light";
@@ -753,13 +768,13 @@ declare const MeResponseSchema: z.ZodDiscriminatedUnion<[
       preferences: z.ZodOptional<z.ZodObject<{
         locale: z.ZodNullable<z.ZodEnum<{
           en: "en";
-          tr: "tr";
           de: "de";
           es: "es";
           fr: "fr";
           it: "it";
           pt: "pt";
           ru: "ru";
+          tr: "tr";
         }>>;
         theme: z.ZodNullable<z.ZodEnum<{
           light: "light";
@@ -780,10 +795,8 @@ declare const MeResponseSchema: z.ZodDiscriminatedUnion<[
       createdAt: z.ZodISODateTime;
     }, z.core.$strip>;
     screenAccess: z.ZodOptional<z.ZodRecord<z.ZodEnum<{
-      members: "members";
-      repositories: "repositories";
-      analyzers: "analyzers";
       dashboard: "dashboard";
+      repositories: "repositories";
       workQueue: "workQueue";
       repositoryReports: "repositoryReports";
       dast: "dast";
@@ -791,7 +804,9 @@ declare const MeResponseSchema: z.ZodDiscriminatedUnion<[
       organization: "organization";
       integrations: "integrations";
       apiKeys: "apiKeys";
+      members: "members";
       auditLog: "auditLog";
+      analyzers: "analyzers";
       mcp: "mcp";
     }>, z.ZodBoolean>>;
     organizations: z.ZodArray<z.ZodObject<{
@@ -810,10 +825,8 @@ declare const MeResponseSchema: z.ZodDiscriminatedUnion<[
         VIEWER: "VIEWER";
       }>;
       screenAccess: z.ZodOptional<z.ZodRecord<z.ZodEnum<{
-        members: "members";
-        repositories: "repositories";
-        analyzers: "analyzers";
         dashboard: "dashboard";
+        repositories: "repositories";
         workQueue: "workQueue";
         repositoryReports: "repositoryReports";
         dast: "dast";
@@ -821,7 +834,9 @@ declare const MeResponseSchema: z.ZodDiscriminatedUnion<[
         organization: "organization";
         integrations: "integrations";
         apiKeys: "apiKeys";
+        members: "members";
         auditLog: "auditLog";
+        analyzers: "analyzers";
         mcp: "mcp";
       }>, z.ZodBoolean>>;
       ssoRequired: z.ZodOptional<z.ZodBoolean>;
@@ -942,16 +957,16 @@ declare const OnboardingStateSchema: z.ZodObject<{
       "dashboard-intro": "dashboard-intro";
     }>;
     outcome: z.ZodEnum<{
-      completed: "completed";
       skipped: "skipped";
+      completed: "completed";
     }>;
     at: z.ZodISODateTime;
   }, z.core.$strip>>;
   lessons: z.ZodDefault<z.ZodArray<z.ZodObject<{
     id: z.ZodEnum<{
+      "supply-chain": "supply-chain";
       monitoring: "monitoring";
       scores: "scores";
-      "supply-chain": "supply-chain";
       "connect-repo": "connect-repo";
       "first-audit": "first-audit";
       "findings-workflow": "findings-workflow";
@@ -983,15 +998,15 @@ declare const UpdateOnboardingInputSchema: z.ZodObject<{
       "dashboard-intro": "dashboard-intro";
     }>;
     outcome: z.ZodEnum<{
-      completed: "completed";
       skipped: "skipped";
+      completed: "completed";
     }>;
   }, z.core.$strict>>;
   lesson: z.ZodOptional<z.ZodObject<{
     id: z.ZodEnum<{
+      "supply-chain": "supply-chain";
       monitoring: "monitoring";
       scores: "scores";
-      "supply-chain": "supply-chain";
       "connect-repo": "connect-repo";
       "first-audit": "first-audit";
       "findings-workflow": "findings-workflow";
@@ -1085,9 +1100,9 @@ declare const RepoMonitoringSchema: z.ZodObject<{
   }>;
   lastRunAt: z.ZodNullable<z.ZodISODateTime>;
   lastResult: z.ZodNullable<z.ZodEnum<{
+    SKIPPED: "SKIPPED";
     STARTED: "STARTED";
     NO_CHANGE: "NO_CHANGE";
-    SKIPPED: "SKIPPED";
   }>>;
   lastAuditId: z.ZodNullable<z.ZodUUID>;
   nextRunAt: z.ZodNullable<z.ZodISODateTime>;
@@ -1185,47 +1200,47 @@ declare const CreateAuditInputSchema: z.ZodObject<{
   ref: z.ZodOptional<z.ZodString>;
   excludeAssets: z.ZodOptional<z.ZodBoolean>;
   analyzers: z.ZodOptional<z.ZodPipe<z.ZodArray<z.ZodEnum<{
+    "ai-signal": "ai-signal";
     openapi: "openapi";
-    posture: "posture";
-    gitleaks: "gitleaks";
-    "secrets-history": "secrets-history";
     osv: "osv";
-    vendored: "vendored";
+    "dep-health": "dep-health";
+    licenses: "licenses";
+    "rust-audit": "rust-audit";
+    "base-images": "base-images";
+    "hallucinated-deps": "hallucinated-deps";
     eol: "eol";
-    "supply-chain": "supply-chain";
+    activity: "activity";
+    "git-history": "git-history";
     sast: "sast";
     "sast-community": "sast-community";
-    bandit: "bandit";
-    gosec: "gosec";
-    "rust-audit": "rust-audit";
-    iac: "iac";
-    "base-images": "base-images";
-    workflows: "workflows";
     "code-smells": "code-smells";
+    "llm-app": "llm-app";
+    resilience: "resilience";
+    "data-access": "data-access";
+    gitleaks: "gitleaks";
+    "secrets-history": "secrets-history";
     complexity: "complexity";
     duplication: "duplication";
     tests: "tests";
     docs: "docs";
     accessibility: "accessibility";
     performance: "performance";
-    hygiene: "hygiene";
-    licenses: "licenses";
-    "dep-health": "dep-health";
-    activity: "activity";
-    "git-history": "git-history";
-    "hallucinated-deps": "hallucinated-deps";
     "ai-slop": "ai-slop";
     "vibe-stack": "vibe-stack";
-    "llm-app": "llm-app";
-    resilience: "resilience";
-    "data-access": "data-access";
     operability: "operability";
+    "supply-chain": "supply-chain";
+    posture: "posture";
+    hygiene: "hygiene";
+    vendored: "vendored";
     "web-assets": "web-assets";
+    workflows: "workflows";
+    iac: "iac";
+    bandit: "bandit";
+    gosec: "gosec";
     "privacy-exposure": "privacy-exposure";
     "privacy-flows": "privacy-flows";
     "privacy-lifecycle": "privacy-lifecycle";
-    "ai-signal": "ai-signal";
-  }>>, z.ZodTransform<("openapi" | "posture" | "gitleaks" | "secrets-history" | "osv" | "vendored" | "eol" | "supply-chain" | "sast" | "sast-community" | "bandit" | "gosec" | "rust-audit" | "iac" | "base-images" | "workflows" | "code-smells" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "hygiene" | "licenses" | "dep-health" | "activity" | "git-history" | "hallucinated-deps" | "ai-slop" | "vibe-stack" | "llm-app" | "resilience" | "data-access" | "operability" | "web-assets" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle" | "ai-signal")[], ("openapi" | "posture" | "gitleaks" | "secrets-history" | "osv" | "vendored" | "eol" | "supply-chain" | "sast" | "sast-community" | "bandit" | "gosec" | "rust-audit" | "iac" | "base-images" | "workflows" | "code-smells" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "hygiene" | "licenses" | "dep-health" | "activity" | "git-history" | "hallucinated-deps" | "ai-slop" | "vibe-stack" | "llm-app" | "resilience" | "data-access" | "operability" | "web-assets" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle" | "ai-signal")[]>>>;
+  }>>, z.ZodTransform<("ai-signal" | "openapi" | "osv" | "dep-health" | "licenses" | "rust-audit" | "base-images" | "hallucinated-deps" | "eol" | "activity" | "git-history" | "sast" | "sast-community" | "code-smells" | "llm-app" | "resilience" | "data-access" | "gitleaks" | "secrets-history" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "ai-slop" | "vibe-stack" | "operability" | "supply-chain" | "posture" | "hygiene" | "vendored" | "web-assets" | "workflows" | "iac" | "bandit" | "gosec" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle")[], ("ai-signal" | "openapi" | "osv" | "dep-health" | "licenses" | "rust-audit" | "base-images" | "hallucinated-deps" | "eol" | "activity" | "git-history" | "sast" | "sast-community" | "code-smells" | "llm-app" | "resilience" | "data-access" | "gitleaks" | "secrets-history" | "complexity" | "duplication" | "tests" | "docs" | "accessibility" | "performance" | "ai-slop" | "vibe-stack" | "operability" | "supply-chain" | "posture" | "hygiene" | "vendored" | "web-assets" | "workflows" | "iac" | "bandit" | "gosec" | "privacy-exposure" | "privacy-flows" | "privacy-lifecycle")[]>>>;
   accessToken: z.ZodOptional<z.ZodString>;
   aiReview: z.ZodOptional<z.ZodUnion<readonly [
     z.ZodObject<{
@@ -1246,11 +1261,11 @@ declare const AuditStepSchema: z.ZodObject<{
   id: z.ZodUUID;
   analyzerId: z.ZodString;
   status: z.ZodEnum<{
-    RUNNING: "RUNNING";
+    SKIPPED: "SKIPPED";
     SUCCEEDED: "SUCCEEDED";
+    RUNNING: "RUNNING";
     FAILED: "FAILED";
     PENDING: "PENDING";
-    SKIPPED: "SKIPPED";
     TIMED_OUT: "TIMED_OUT";
   }>;
   startedAt: z.ZodNullable<z.ZodISODateTime>;
@@ -1273,16 +1288,16 @@ declare const AuditSchema: z.ZodObject<{
     fullName: z.ZodString;
     provider: z.ZodDefault<z.ZodEnum<{
       GITHUB: "GITHUB";
-      BITBUCKET: "BITBUCKET";
       GITLAB: "GITLAB";
+      BITBUCKET: "BITBUCKET";
     }>>;
     htmlUrl: z.ZodURL;
     disconnectedAt: z.ZodOptional<z.ZodNullable<z.ZodISODateTime>>;
   }, z.core.$strip>;
   status: z.ZodEnum<{
+    SUCCEEDED: "SUCCEEDED";
     QUEUED: "QUEUED";
     RUNNING: "RUNNING";
-    SUCCEEDED: "SUCCEEDED";
     FAILED: "FAILED";
     CANCELLED: "CANCELLED";
   }>;
@@ -1300,47 +1315,48 @@ declare const AuditSchema: z.ZodObject<{
     FULL: "FULL";
   }>>;
   credited: z.ZodDefault<z.ZodBoolean>;
+  priceMicroUsd: z.ZodOptional<z.ZodNumber>;
   analyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+    "ai-signal": "ai-signal";
     openapi: "openapi";
-    posture: "posture";
-    gitleaks: "gitleaks";
-    "secrets-history": "secrets-history";
     osv: "osv";
-    vendored: "vendored";
+    "dep-health": "dep-health";
+    licenses: "licenses";
+    "rust-audit": "rust-audit";
+    "base-images": "base-images";
+    "hallucinated-deps": "hallucinated-deps";
     eol: "eol";
-    "supply-chain": "supply-chain";
+    activity: "activity";
+    "git-history": "git-history";
     sast: "sast";
     "sast-community": "sast-community";
-    bandit: "bandit";
-    gosec: "gosec";
-    "rust-audit": "rust-audit";
-    iac: "iac";
-    "base-images": "base-images";
-    workflows: "workflows";
     "code-smells": "code-smells";
+    "llm-app": "llm-app";
+    resilience: "resilience";
+    "data-access": "data-access";
+    gitleaks: "gitleaks";
+    "secrets-history": "secrets-history";
     complexity: "complexity";
     duplication: "duplication";
     tests: "tests";
     docs: "docs";
     accessibility: "accessibility";
     performance: "performance";
-    hygiene: "hygiene";
-    licenses: "licenses";
-    "dep-health": "dep-health";
-    activity: "activity";
-    "git-history": "git-history";
-    "hallucinated-deps": "hallucinated-deps";
     "ai-slop": "ai-slop";
     "vibe-stack": "vibe-stack";
-    "llm-app": "llm-app";
-    resilience: "resilience";
-    "data-access": "data-access";
     operability: "operability";
+    "supply-chain": "supply-chain";
+    posture: "posture";
+    hygiene: "hygiene";
+    vendored: "vendored";
     "web-assets": "web-assets";
+    workflows: "workflows";
+    iac: "iac";
+    bandit: "bandit";
+    gosec: "gosec";
     "privacy-exposure": "privacy-exposure";
     "privacy-flows": "privacy-flows";
     "privacy-lifecycle": "privacy-lifecycle";
-    "ai-signal": "ai-signal";
   }>>>;
   aiReview: z.ZodOptional<z.ZodNullable<z.ZodObject<{
     provider: z.ZodEnum<{
@@ -1385,11 +1401,11 @@ declare const AuditSchema: z.ZodObject<{
     id: z.ZodUUID;
     analyzerId: z.ZodString;
     status: z.ZodEnum<{
-      RUNNING: "RUNNING";
+      SKIPPED: "SKIPPED";
       SUCCEEDED: "SUCCEEDED";
+      RUNNING: "RUNNING";
       FAILED: "FAILED";
       PENDING: "PENDING";
-      SKIPPED: "SKIPPED";
       TIMED_OUT: "TIMED_OUT";
     }>;
     startedAt: z.ZodNullable<z.ZodISODateTime>;
@@ -1472,9 +1488,9 @@ declare const ListAuditsQuerySchema: z.ZodObject<{
   cursor: z.ZodOptional<z.ZodString>;
   repositoryId: z.ZodOptional<z.ZodUUID>;
   status: z.ZodOptional<z.ZodEnum<{
+    SUCCEEDED: "SUCCEEDED";
     QUEUED: "QUEUED";
     RUNNING: "RUNNING";
-    SUCCEEDED: "SUCCEEDED";
     FAILED: "FAILED";
     CANCELLED: "CANCELLED";
   }>>;
@@ -1500,9 +1516,9 @@ declare const FindingSchema: z.ZodObject<{
   analyzerId: z.ZodString;
   ruleId: z.ZodString;
   category: z.ZodEnum<{
-    SECURITY: "SECURITY";
-    SECRETS: "SECRETS";
     DEPENDENCIES: "DEPENDENCIES";
+    SECRETS: "SECRETS";
+    SECURITY: "SECURITY";
     INFRASTRUCTURE: "INFRASTRUCTURE";
     QUALITY: "QUALITY";
     MAINTAINABILITY: "MAINTAINABILITY";
@@ -1534,8 +1550,8 @@ declare const FindingSchema: z.ZodObject<{
     INFO: "INFO";
   }>;
   confidence: z.ZodNullable<z.ZodEnum<{
-    low: "low";
     medium: "medium";
+    low: "low";
     high: "high";
   }>>;
   title: z.ZodString;
@@ -1562,10 +1578,10 @@ declare const FindingSchema: z.ZodObject<{
   commitSha: z.ZodOptional<z.ZodString>;
   reachability: z.ZodOptional<z.ZodNullable<z.ZodObject<{
     status: z.ZodEnum<{
-      REFERENCED: "REFERENCED";
-      TRANSITIVE_REFERENCE: "TRANSITIVE_REFERENCE";
       NOT_OBSERVED: "NOT_OBSERVED";
       UNKNOWN: "UNKNOWN";
+      REFERENCED: "REFERENCED";
+      TRANSITIVE_REFERENCE: "TRANSITIVE_REFERENCE";
     }>;
     method: z.ZodLiteral<"static-imports-v1">;
     evidence: z.ZodArray<z.ZodObject<{
@@ -1584,9 +1600,9 @@ declare const FindingSchema: z.ZodObject<{
   }, z.core.$strip>>>;
   symbolReachability: z.ZodOptional<z.ZodNullable<z.ZodObject<{
     status: z.ZodEnum<{
-      UNKNOWN: "UNKNOWN";
       CALL_SITE_OBSERVED: "CALL_SITE_OBSERVED";
       PATH_FROM_ENTRY_OBSERVED: "PATH_FROM_ENTRY_OBSERVED";
+      UNKNOWN: "UNKNOWN";
     }>;
     method: z.ZodEnum<{
       "tree-sitter-call-sites-v1": "tree-sitter-call-sites-v1";
@@ -1631,6 +1647,40 @@ declare const FindingSchema: z.ZodObject<{
     }>>;
     lockfile: z.ZodOptional<z.ZodString>;
   }, z.core.$strip>>>;
+  dependencyRemediation: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+    strategy: z.ZodEnum<{
+      UPGRADE_PR: "UPGRADE_PR";
+      UPGRADE_LOCAL: "UPGRADE_LOCAL";
+      BASE_IMAGE: "BASE_IMAGE";
+      REMOVE_PACKAGE: "REMOVE_PACKAGE";
+      NO_FIX: "NO_FIX";
+    }>;
+    risk: z.ZodNullable<z.ZodEnum<{
+      HIGH: "HIGH";
+      MEDIUM: "MEDIUM";
+      LOW: "LOW";
+    }>>;
+    reasons: z.ZodArray<z.ZodEnum<{
+      PATCH_UPDATE: "PATCH_UPDATE";
+      MINOR_UPDATE: "MINOR_UPDATE";
+      MAJOR_UPDATE: "MAJOR_UPDATE";
+      PRE_1_0_UPDATE: "PRE_1_0_UPDATE";
+      UNKNOWN_VERSION_JUMP: "UNKNOWN_VERSION_JUMP";
+      TRANSITIVE_OVERRIDE: "TRANSITIVE_OVERRIDE";
+      DEV_ONLY: "DEV_ONLY";
+      BUILD_ONLY_IMAGE: "BUILD_ONLY_IMAGE";
+      RUNTIME_IMAGE: "RUNTIME_IMAGE";
+      PACKAGE_REMOVAL: "PACKAGE_REMOVAL";
+      NO_FIXED_RELEASE: "NO_FIXED_RELEASE";
+      UNMAINTAINED: "UNMAINTAINED";
+    }>>;
+    package: z.ZodNullable<z.ZodString>;
+    from: z.ZodNullable<z.ZodString>;
+    to: z.ZodNullable<z.ZodString>;
+    files: z.ZodArray<z.ZodString>;
+    command: z.ZodNullable<z.ZodString>;
+    aiFix: z.ZodBoolean;
+  }, z.core.$strip>>>;
   priority: z.ZodOptional<z.ZodNumber>;
   priorityReasons: z.ZodOptional<z.ZodArray<z.ZodObject<{
     kind: z.ZodEnum<{
@@ -1653,15 +1703,15 @@ declare const FindingSchema: z.ZodObject<{
       inactive: "inactive";
     }>;
     provider: z.ZodEnum<{
-      aws: "aws";
+      openai: "openai";
+      anthropic: "anthropic";
       github: "github";
+      aws: "aws";
       gitlab: "gitlab";
       slack: "slack";
       stripe: "stripe";
       sendgrid: "sendgrid";
       resend: "resend";
-      openai: "openai";
-      anthropic: "anthropic";
     }>;
     checkedAt: z.ZodISODateTime;
   }, z.core.$strip>>>;
@@ -1708,9 +1758,9 @@ declare const ListFindingsQuerySchema: z.ZodObject<{
     z.ZodString,
     z.ZodArray<z.ZodString>
   ]>, z.ZodTransform<string[], string | string[]>>, z.ZodArray<z.ZodEnum<{
-    SECURITY: "SECURITY";
-    SECRETS: "SECRETS";
     DEPENDENCIES: "DEPENDENCIES";
+    SECRETS: "SECRETS";
+    SECURITY: "SECURITY";
     INFRASTRUCTURE: "INFRASTRUCTURE";
     QUALITY: "QUALITY";
     MAINTAINABILITY: "MAINTAINABILITY";
@@ -1874,9 +1924,9 @@ declare const FixFirstSchema: z.ZodObject<{
     analyzerId: z.ZodString;
     ruleId: z.ZodString;
     category: z.ZodEnum<{
-      SECURITY: "SECURITY";
-      SECRETS: "SECRETS";
       DEPENDENCIES: "DEPENDENCIES";
+      SECRETS: "SECRETS";
+      SECURITY: "SECURITY";
       INFRASTRUCTURE: "INFRASTRUCTURE";
       QUALITY: "QUALITY";
       MAINTAINABILITY: "MAINTAINABILITY";
@@ -1908,8 +1958,8 @@ declare const FixFirstSchema: z.ZodObject<{
       INFO: "INFO";
     }>;
     confidence: z.ZodNullable<z.ZodEnum<{
-      low: "low";
       medium: "medium";
+      low: "low";
       high: "high";
     }>>;
     title: z.ZodString;
@@ -1936,10 +1986,10 @@ declare const FixFirstSchema: z.ZodObject<{
     commitSha: z.ZodOptional<z.ZodString>;
     reachability: z.ZodOptional<z.ZodNullable<z.ZodObject<{
       status: z.ZodEnum<{
-        REFERENCED: "REFERENCED";
-        TRANSITIVE_REFERENCE: "TRANSITIVE_REFERENCE";
         NOT_OBSERVED: "NOT_OBSERVED";
         UNKNOWN: "UNKNOWN";
+        REFERENCED: "REFERENCED";
+        TRANSITIVE_REFERENCE: "TRANSITIVE_REFERENCE";
       }>;
       method: z.ZodLiteral<"static-imports-v1">;
       evidence: z.ZodArray<z.ZodObject<{
@@ -1958,9 +2008,9 @@ declare const FixFirstSchema: z.ZodObject<{
     }, z.core.$strip>>>;
     symbolReachability: z.ZodOptional<z.ZodNullable<z.ZodObject<{
       status: z.ZodEnum<{
-        UNKNOWN: "UNKNOWN";
         CALL_SITE_OBSERVED: "CALL_SITE_OBSERVED";
         PATH_FROM_ENTRY_OBSERVED: "PATH_FROM_ENTRY_OBSERVED";
+        UNKNOWN: "UNKNOWN";
       }>;
       method: z.ZodEnum<{
         "tree-sitter-call-sites-v1": "tree-sitter-call-sites-v1";
@@ -2005,6 +2055,40 @@ declare const FixFirstSchema: z.ZodObject<{
       }>>;
       lockfile: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>>>;
+    dependencyRemediation: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+      strategy: z.ZodEnum<{
+        UPGRADE_PR: "UPGRADE_PR";
+        UPGRADE_LOCAL: "UPGRADE_LOCAL";
+        BASE_IMAGE: "BASE_IMAGE";
+        REMOVE_PACKAGE: "REMOVE_PACKAGE";
+        NO_FIX: "NO_FIX";
+      }>;
+      risk: z.ZodNullable<z.ZodEnum<{
+        HIGH: "HIGH";
+        MEDIUM: "MEDIUM";
+        LOW: "LOW";
+      }>>;
+      reasons: z.ZodArray<z.ZodEnum<{
+        PATCH_UPDATE: "PATCH_UPDATE";
+        MINOR_UPDATE: "MINOR_UPDATE";
+        MAJOR_UPDATE: "MAJOR_UPDATE";
+        PRE_1_0_UPDATE: "PRE_1_0_UPDATE";
+        UNKNOWN_VERSION_JUMP: "UNKNOWN_VERSION_JUMP";
+        TRANSITIVE_OVERRIDE: "TRANSITIVE_OVERRIDE";
+        DEV_ONLY: "DEV_ONLY";
+        BUILD_ONLY_IMAGE: "BUILD_ONLY_IMAGE";
+        RUNTIME_IMAGE: "RUNTIME_IMAGE";
+        PACKAGE_REMOVAL: "PACKAGE_REMOVAL";
+        NO_FIXED_RELEASE: "NO_FIXED_RELEASE";
+        UNMAINTAINED: "UNMAINTAINED";
+      }>>;
+      package: z.ZodNullable<z.ZodString>;
+      from: z.ZodNullable<z.ZodString>;
+      to: z.ZodNullable<z.ZodString>;
+      files: z.ZodArray<z.ZodString>;
+      command: z.ZodNullable<z.ZodString>;
+      aiFix: z.ZodBoolean;
+    }, z.core.$strip>>>;
     priority: z.ZodOptional<z.ZodNumber>;
     priorityReasons: z.ZodOptional<z.ZodArray<z.ZodObject<{
       kind: z.ZodEnum<{
@@ -2027,15 +2111,15 @@ declare const FixFirstSchema: z.ZodObject<{
         inactive: "inactive";
       }>;
       provider: z.ZodEnum<{
-        aws: "aws";
+        openai: "openai";
+        anthropic: "anthropic";
         github: "github";
+        aws: "aws";
         gitlab: "gitlab";
         slack: "slack";
         stripe: "stripe";
         sendgrid: "sendgrid";
         resend: "resend";
-        openai: "openai";
-        anthropic: "anthropic";
       }>;
       checkedAt: z.ZodISODateTime;
     }, z.core.$strip>>>;
@@ -2116,9 +2200,9 @@ declare const ReportSchema: z.ZodObject<{
   }>;
   gateReason: z.ZodNullable<z.ZodString>;
   categoryScores: z.ZodRecord<z.ZodEnum<{
-    SECURITY: "SECURITY";
-    SECRETS: "SECRETS";
     DEPENDENCIES: "DEPENDENCIES";
+    SECRETS: "SECRETS";
+    SECURITY: "SECURITY";
     INFRASTRUCTURE: "INFRASTRUCTURE";
     QUALITY: "QUALITY";
     MAINTAINABILITY: "MAINTAINABILITY";
@@ -2171,9 +2255,9 @@ declare const ReportSchema: z.ZodObject<{
       INFO: "INFO";
     }>, z.ZodNumber>;
     byCategory: z.ZodRecord<z.ZodEnum<{
-      SECURITY: "SECURITY";
-      SECRETS: "SECRETS";
       DEPENDENCIES: "DEPENDENCIES";
+      SECRETS: "SECRETS";
+      SECURITY: "SECURITY";
       INFRASTRUCTURE: "INFRASTRUCTURE";
       QUALITY: "QUALITY";
       MAINTAINABILITY: "MAINTAINABILITY";
@@ -2203,6 +2287,172 @@ declare const ReportSchema: z.ZodObject<{
     new: z.ZodNumber;
     existing: z.ZodNumber;
     fixed: z.ZodNumber;
+    resolution: z.ZodOptional<z.ZodObject<{
+      version: z.ZodLiteral<1>;
+      base: z.ZodObject<{
+        commitSha: z.ZodNullable<z.ZodString>;
+        ref: z.ZodNullable<z.ZodString>;
+        createdAt: z.ZodNullable<z.ZodISODateTime>;
+      }, z.core.$strip>;
+      lineage: z.ZodEnum<{
+        UNKNOWN: "UNKNOWN";
+        SAME_COMMIT: "SAME_COMMIT";
+        ANCESTOR: "ANCESTOR";
+        UNRELATED: "UNRELATED";
+      }>;
+      refChanged: z.ZodBoolean;
+      rulesChanged: z.ZodBoolean;
+      changedTools: z.ZodArray<z.ZodString>;
+      secretsHistoryScanned: z.ZodBoolean;
+      notObservedCount: z.ZodNumber;
+      unverifiedCount: z.ZodNumber;
+      unverifiedByReason: z.ZodRecord<z.ZodEnum<{
+        SAME_RULE_STILL_PRESENT: "SAME_RULE_STILL_PRESENT";
+        SAME_RULE_ELSEWHERE: "SAME_RULE_ELSEWHERE";
+        NON_DETERMINISTIC: "NON_DETERMINISTIC";
+        SCOPE_CHANGED: "SCOPE_CHANGED";
+        CHECK_NOT_RUN: "CHECK_NOT_RUN";
+        CHECK_INCOMPLETE: "CHECK_INCOMPLETE";
+        EXTERNAL_DATA: "EXTERNAL_DATA";
+        RULES_CHANGED: "RULES_CHANGED";
+        COVERAGE_INCOMPLETE: "COVERAGE_INCOMPLETE";
+        FILE_NOT_SCANNED: "FILE_NOT_SCANNED";
+        SUPPRESSED: "SUPPRESSED";
+        SAME_COMMIT: "SAME_COMMIT";
+        DIFFERENT_REF: "DIFFERENT_REF";
+        UNRELATED_COMMIT: "UNRELATED_COMMIT";
+        REPORTED_BY_OTHER_CHECK: "REPORTED_BY_OTHER_CHECK";
+        MOVED: "MOVED";
+        CHECK_VERSION_CHANGED: "CHECK_VERSION_CHANGED";
+        FILE_GONE: "FILE_GONE";
+        CODE_MAY_REMAIN: "CODE_MAY_REMAIN";
+      }> & z.core.$partial, z.ZodNumber>;
+      notObserved: z.ZodArray<z.ZodObject<{
+        analyzerId: z.ZodString;
+        ruleId: z.ZodString;
+        category: z.ZodEnum<{
+          DEPENDENCIES: "DEPENDENCIES";
+          SECRETS: "SECRETS";
+          SECURITY: "SECURITY";
+          INFRASTRUCTURE: "INFRASTRUCTURE";
+          QUALITY: "QUALITY";
+          MAINTAINABILITY: "MAINTAINABILITY";
+          DUPLICATION: "DUPLICATION";
+          TESTING: "TESTING";
+          DOCUMENTATION: "DOCUMENTATION";
+          HYGIENE: "HYGIENE";
+          LICENSES: "LICENSES";
+          DEPENDENCY_HEALTH: "DEPENDENCY_HEALTH";
+          ACTIVITY: "ACTIVITY";
+          HALLUCINATION: "HALLUCINATION";
+          UNFINISHED_CODE: "UNFINISHED_CODE";
+          VIBE_STACK: "VIBE_STACK";
+          LLM_SECURITY: "LLM_SECURITY";
+          RESILIENCE: "RESILIENCE";
+          DATABASE: "DATABASE";
+          OPERABILITY: "OPERABILITY";
+          WEB_ASSETS: "WEB_ASSETS";
+          AI_SIGNAL: "AI_SIGNAL";
+          PRIVACY_EXPOSURE: "PRIVACY_EXPOSURE";
+          PRIVACY_FLOWS: "PRIVACY_FLOWS";
+          PRIVACY_LIFECYCLE: "PRIVACY_LIFECYCLE";
+        }>;
+        severity: z.ZodEnum<{
+          CRITICAL: "CRITICAL";
+          HIGH: "HIGH";
+          MEDIUM: "MEDIUM";
+          LOW: "LOW";
+          INFO: "INFO";
+        }>;
+        title: z.ZodString;
+        filePath: z.ZodNullable<z.ZodString>;
+        startLine: z.ZodNullable<z.ZodNumber>;
+        reason: z.ZodOptional<z.ZodEnum<{
+          SAME_RULE_STILL_PRESENT: "SAME_RULE_STILL_PRESENT";
+          SAME_RULE_ELSEWHERE: "SAME_RULE_ELSEWHERE";
+          NON_DETERMINISTIC: "NON_DETERMINISTIC";
+          SCOPE_CHANGED: "SCOPE_CHANGED";
+          CHECK_NOT_RUN: "CHECK_NOT_RUN";
+          CHECK_INCOMPLETE: "CHECK_INCOMPLETE";
+          EXTERNAL_DATA: "EXTERNAL_DATA";
+          RULES_CHANGED: "RULES_CHANGED";
+          COVERAGE_INCOMPLETE: "COVERAGE_INCOMPLETE";
+          FILE_NOT_SCANNED: "FILE_NOT_SCANNED";
+          SUPPRESSED: "SUPPRESSED";
+          SAME_COMMIT: "SAME_COMMIT";
+          DIFFERENT_REF: "DIFFERENT_REF";
+          UNRELATED_COMMIT: "UNRELATED_COMMIT";
+          REPORTED_BY_OTHER_CHECK: "REPORTED_BY_OTHER_CHECK";
+          MOVED: "MOVED";
+          CHECK_VERSION_CHANGED: "CHECK_VERSION_CHANGED";
+          FILE_GONE: "FILE_GONE";
+          CODE_MAY_REMAIN: "CODE_MAY_REMAIN";
+        }>>;
+      }, z.core.$strip>>;
+      unverified: z.ZodArray<z.ZodObject<{
+        analyzerId: z.ZodString;
+        ruleId: z.ZodString;
+        category: z.ZodEnum<{
+          DEPENDENCIES: "DEPENDENCIES";
+          SECRETS: "SECRETS";
+          SECURITY: "SECURITY";
+          INFRASTRUCTURE: "INFRASTRUCTURE";
+          QUALITY: "QUALITY";
+          MAINTAINABILITY: "MAINTAINABILITY";
+          DUPLICATION: "DUPLICATION";
+          TESTING: "TESTING";
+          DOCUMENTATION: "DOCUMENTATION";
+          HYGIENE: "HYGIENE";
+          LICENSES: "LICENSES";
+          DEPENDENCY_HEALTH: "DEPENDENCY_HEALTH";
+          ACTIVITY: "ACTIVITY";
+          HALLUCINATION: "HALLUCINATION";
+          UNFINISHED_CODE: "UNFINISHED_CODE";
+          VIBE_STACK: "VIBE_STACK";
+          LLM_SECURITY: "LLM_SECURITY";
+          RESILIENCE: "RESILIENCE";
+          DATABASE: "DATABASE";
+          OPERABILITY: "OPERABILITY";
+          WEB_ASSETS: "WEB_ASSETS";
+          AI_SIGNAL: "AI_SIGNAL";
+          PRIVACY_EXPOSURE: "PRIVACY_EXPOSURE";
+          PRIVACY_FLOWS: "PRIVACY_FLOWS";
+          PRIVACY_LIFECYCLE: "PRIVACY_LIFECYCLE";
+        }>;
+        severity: z.ZodEnum<{
+          CRITICAL: "CRITICAL";
+          HIGH: "HIGH";
+          MEDIUM: "MEDIUM";
+          LOW: "LOW";
+          INFO: "INFO";
+        }>;
+        title: z.ZodString;
+        filePath: z.ZodNullable<z.ZodString>;
+        startLine: z.ZodNullable<z.ZodNumber>;
+        reason: z.ZodOptional<z.ZodEnum<{
+          SAME_RULE_STILL_PRESENT: "SAME_RULE_STILL_PRESENT";
+          SAME_RULE_ELSEWHERE: "SAME_RULE_ELSEWHERE";
+          NON_DETERMINISTIC: "NON_DETERMINISTIC";
+          SCOPE_CHANGED: "SCOPE_CHANGED";
+          CHECK_NOT_RUN: "CHECK_NOT_RUN";
+          CHECK_INCOMPLETE: "CHECK_INCOMPLETE";
+          EXTERNAL_DATA: "EXTERNAL_DATA";
+          RULES_CHANGED: "RULES_CHANGED";
+          COVERAGE_INCOMPLETE: "COVERAGE_INCOMPLETE";
+          FILE_NOT_SCANNED: "FILE_NOT_SCANNED";
+          SUPPRESSED: "SUPPRESSED";
+          SAME_COMMIT: "SAME_COMMIT";
+          DIFFERENT_REF: "DIFFERENT_REF";
+          UNRELATED_COMMIT: "UNRELATED_COMMIT";
+          REPORTED_BY_OTHER_CHECK: "REPORTED_BY_OTHER_CHECK";
+          MOVED: "MOVED";
+          CHECK_VERSION_CHANGED: "CHECK_VERSION_CHANGED";
+          FILE_GONE: "FILE_GONE";
+          CODE_MAY_REMAIN: "CODE_MAY_REMAIN";
+        }>>;
+      }, z.core.$strip>>;
+      excludedCleared: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>;
   }, z.core.$strip>>;
   aiSignal: z.ZodNullable<z.ZodObject<{
     likelihood: z.ZodNumber;
@@ -2215,8 +2465,8 @@ declare const ReportSchema: z.ZodObject<{
     signals: z.ZodArray<z.ZodObject<{
       kind: z.ZodString;
       direction: z.ZodEnum<{
-        neutral: "neutral";
         ai: "ai";
+        neutral: "neutral";
         human: "human";
       }>;
       strength: z.ZodEnum<{
@@ -2293,9 +2543,9 @@ declare const ReportSchema: z.ZodObject<{
         "privacy-lifecycle": "privacy-lifecycle";
       }>;
       status: z.ZodEnum<{
+        SKIPPED: "SKIPPED";
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        SKIPPED: "SKIPPED";
         TIMED_OUT: "TIMED_OUT";
       }>;
       coverage: z.ZodNullable<z.ZodObject<{
@@ -2339,9 +2589,9 @@ declare const ReportSchema: z.ZodObject<{
     generatedAt: z.ZodISODateTime;
     coverage: z.ZodObject<{
       source: z.ZodEnum<{
+        none: "none";
         git: "git";
         commits: "commits";
-        none: "none";
       }>;
       shallow: z.ZodNullable<z.ZodBoolean>;
       commitLimit: z.ZodNumber;
@@ -2445,8 +2695,8 @@ declare const ReportSchema: z.ZodObject<{
     version: z.ZodLiteral<1>;
     method: z.ZodLiteral<"bounded-js-ts-ast-v1">;
     status: z.ZodEnum<{
-      FAILED: "FAILED";
       SKIPPED: "SKIPPED";
+      FAILED: "FAILED";
       COMPLETE: "COMPLETE";
       LIMITED: "LIMITED";
       NOT_APPLICABLE: "NOT_APPLICABLE";
@@ -2704,8 +2954,14 @@ declare const ActionPlanSchema: z.ZodObject<{
       SEVERITY: "SEVERITY";
       ELEVATED_EPSS: "ELEVATED_EPSS";
       SOURCE_REFERENCE: "SOURCE_REFERENCE";
+      PUBLIC_EXPOSURE: "PUBLIC_EXPOSURE";
+      NEW_SINCE_BASELINE: "NEW_SINCE_BASELINE";
       FIX_AVAILABLE: "FIX_AVAILABLE";
+      FIXABLE_ISSUES: "FIXABLE_ISSUES";
+      SUGGESTED_FIX: "SUGGESTED_FIX";
+      MAPPED_WEAKNESS: "MAPPED_WEAKNESS";
       GROUPED_DEPENDENCY: "GROUPED_DEPENDENCY";
+      RULE_MATCHES: "RULE_MATCHES";
     }>>;
     findingCount: z.ZodNumber;
     findings: z.ZodArray<z.ZodObject<{
@@ -2714,9 +2970,9 @@ declare const ActionPlanSchema: z.ZodObject<{
       analyzerId: z.ZodString;
       ruleId: z.ZodString;
       category: z.ZodEnum<{
-        SECURITY: "SECURITY";
-        SECRETS: "SECRETS";
         DEPENDENCIES: "DEPENDENCIES";
+        SECRETS: "SECRETS";
+        SECURITY: "SECURITY";
         INFRASTRUCTURE: "INFRASTRUCTURE";
         QUALITY: "QUALITY";
         MAINTAINABILITY: "MAINTAINABILITY";
@@ -2748,8 +3004,8 @@ declare const ActionPlanSchema: z.ZodObject<{
         INFO: "INFO";
       }>;
       confidence: z.ZodNullable<z.ZodEnum<{
-        low: "low";
         medium: "medium";
+        low: "low";
         high: "high";
       }>>;
       title: z.ZodString;
@@ -2776,10 +3032,10 @@ declare const ActionPlanSchema: z.ZodObject<{
       commitSha: z.ZodOptional<z.ZodString>;
       reachability: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         status: z.ZodEnum<{
-          REFERENCED: "REFERENCED";
-          TRANSITIVE_REFERENCE: "TRANSITIVE_REFERENCE";
           NOT_OBSERVED: "NOT_OBSERVED";
           UNKNOWN: "UNKNOWN";
+          REFERENCED: "REFERENCED";
+          TRANSITIVE_REFERENCE: "TRANSITIVE_REFERENCE";
         }>;
         method: z.ZodLiteral<"static-imports-v1">;
         evidence: z.ZodArray<z.ZodObject<{
@@ -2798,9 +3054,9 @@ declare const ActionPlanSchema: z.ZodObject<{
       }, z.core.$strip>>>;
       symbolReachability: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         status: z.ZodEnum<{
-          UNKNOWN: "UNKNOWN";
           CALL_SITE_OBSERVED: "CALL_SITE_OBSERVED";
           PATH_FROM_ENTRY_OBSERVED: "PATH_FROM_ENTRY_OBSERVED";
+          UNKNOWN: "UNKNOWN";
         }>;
         method: z.ZodEnum<{
           "tree-sitter-call-sites-v1": "tree-sitter-call-sites-v1";
@@ -2845,6 +3101,40 @@ declare const ActionPlanSchema: z.ZodObject<{
         }>>;
         lockfile: z.ZodOptional<z.ZodString>;
       }, z.core.$strip>>>;
+      dependencyRemediation: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        strategy: z.ZodEnum<{
+          UPGRADE_PR: "UPGRADE_PR";
+          UPGRADE_LOCAL: "UPGRADE_LOCAL";
+          BASE_IMAGE: "BASE_IMAGE";
+          REMOVE_PACKAGE: "REMOVE_PACKAGE";
+          NO_FIX: "NO_FIX";
+        }>;
+        risk: z.ZodNullable<z.ZodEnum<{
+          HIGH: "HIGH";
+          MEDIUM: "MEDIUM";
+          LOW: "LOW";
+        }>>;
+        reasons: z.ZodArray<z.ZodEnum<{
+          PATCH_UPDATE: "PATCH_UPDATE";
+          MINOR_UPDATE: "MINOR_UPDATE";
+          MAJOR_UPDATE: "MAJOR_UPDATE";
+          PRE_1_0_UPDATE: "PRE_1_0_UPDATE";
+          UNKNOWN_VERSION_JUMP: "UNKNOWN_VERSION_JUMP";
+          TRANSITIVE_OVERRIDE: "TRANSITIVE_OVERRIDE";
+          DEV_ONLY: "DEV_ONLY";
+          BUILD_ONLY_IMAGE: "BUILD_ONLY_IMAGE";
+          RUNTIME_IMAGE: "RUNTIME_IMAGE";
+          PACKAGE_REMOVAL: "PACKAGE_REMOVAL";
+          NO_FIXED_RELEASE: "NO_FIXED_RELEASE";
+          UNMAINTAINED: "UNMAINTAINED";
+        }>>;
+        package: z.ZodNullable<z.ZodString>;
+        from: z.ZodNullable<z.ZodString>;
+        to: z.ZodNullable<z.ZodString>;
+        files: z.ZodArray<z.ZodString>;
+        command: z.ZodNullable<z.ZodString>;
+        aiFix: z.ZodBoolean;
+      }, z.core.$strip>>>;
       priority: z.ZodOptional<z.ZodNumber>;
       priorityReasons: z.ZodOptional<z.ZodArray<z.ZodObject<{
         kind: z.ZodEnum<{
@@ -2867,15 +3157,15 @@ declare const ActionPlanSchema: z.ZodObject<{
           inactive: "inactive";
         }>;
         provider: z.ZodEnum<{
-          aws: "aws";
+          openai: "openai";
+          anthropic: "anthropic";
           github: "github";
+          aws: "aws";
           gitlab: "gitlab";
           slack: "slack";
           stripe: "stripe";
           sendgrid: "sendgrid";
           resend: "resend";
-          openai: "openai";
-          anthropic: "anthropic";
         }>;
         checkedAt: z.ZodISODateTime;
       }, z.core.$strip>>>;
@@ -2915,6 +3205,12 @@ declare const ActionPlanSchema: z.ZodObject<{
       score: z.ZodNumber;
       date: z.ZodISODate;
     }, z.core.$strip>>;
+    weakness: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+      cwe: z.ZodString;
+      owasp: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>>;
+    fixableCount: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    ruleMatches: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
   }, z.core.$strip>>;
   remainingGroups: z.ZodNumber;
 }, z.core.$strip>;
@@ -3047,9 +3343,9 @@ declare const PullRequestReviewSchema: z.ZodObject<{
 type PullRequestReview = z.infer<typeof PullRequestReviewSchema>;
 declare const PrReviewStatusFilterSchema: z.ZodEnum<{
   success: "success";
-  pending: "pending";
   neutral: "neutral";
   failure: "failure";
+  pending: "pending";
   cancelled: "cancelled";
 }>;
 declare const ListOrgPullRequestReviewsQuerySchema: z.ZodObject<{
@@ -3058,9 +3354,9 @@ declare const ListOrgPullRequestReviewsQuerySchema: z.ZodObject<{
   repositoryId: z.ZodOptional<z.ZodUUID>;
   status: z.ZodOptional<z.ZodEnum<{
     success: "success";
-    pending: "pending";
     neutral: "neutral";
     failure: "failure";
+    pending: "pending";
     cancelled: "cancelled";
   }>>;
 }, z.core.$strip>;
@@ -3194,8 +3490,8 @@ declare const OrgPullRequestReviewSchema: z.ZodObject<{
     fullName: z.ZodString;
     provider: z.ZodEnum<{
       GITHUB: "GITHUB";
-      BITBUCKET: "BITBUCKET";
       GITLAB: "GITLAB";
+      BITBUCKET: "BITBUCKET";
     }>;
     htmlUrl: z.ZodURL;
   }, z.core.$strip>;
@@ -3249,46 +3545,46 @@ declare const AnalyzerCatalogResponseSchema: z.ZodObject<{
   }, z.core.$strip>>;
   analyzers: z.ZodArray<z.ZodObject<{
     id: z.ZodEnum<{
-      posture: "posture";
-      gitleaks: "gitleaks";
-      "secrets-history": "secrets-history";
+      "ai-signal": "ai-signal";
+      openapi: "openapi";
       osv: "osv";
-      vendored: "vendored";
+      "dep-health": "dep-health";
+      licenses: "licenses";
+      "rust-audit": "rust-audit";
+      "base-images": "base-images";
+      "hallucinated-deps": "hallucinated-deps";
       eol: "eol";
-      "supply-chain": "supply-chain";
+      activity: "activity";
+      "git-history": "git-history";
       sast: "sast";
       "sast-community": "sast-community";
-      bandit: "bandit";
-      gosec: "gosec";
-      "rust-audit": "rust-audit";
-      iac: "iac";
-      "base-images": "base-images";
-      workflows: "workflows";
       "code-smells": "code-smells";
+      "llm-app": "llm-app";
+      resilience: "resilience";
+      "data-access": "data-access";
+      gitleaks: "gitleaks";
+      "secrets-history": "secrets-history";
       complexity: "complexity";
       duplication: "duplication";
       tests: "tests";
       docs: "docs";
       accessibility: "accessibility";
       performance: "performance";
-      hygiene: "hygiene";
-      licenses: "licenses";
-      "dep-health": "dep-health";
-      activity: "activity";
-      "git-history": "git-history";
-      "hallucinated-deps": "hallucinated-deps";
       "ai-slop": "ai-slop";
       "vibe-stack": "vibe-stack";
-      "llm-app": "llm-app";
-      resilience: "resilience";
-      "data-access": "data-access";
       operability: "operability";
-      openapi: "openapi";
+      "supply-chain": "supply-chain";
+      posture: "posture";
+      hygiene: "hygiene";
+      vendored: "vendored";
       "web-assets": "web-assets";
+      workflows: "workflows";
+      iac: "iac";
+      bandit: "bandit";
+      gosec: "gosec";
       "privacy-exposure": "privacy-exposure";
       "privacy-flows": "privacy-flows";
       "privacy-lifecycle": "privacy-lifecycle";
-      "ai-signal": "ai-signal";
     }>;
     suite: z.ZodEnum<{
       SECURITY: "SECURITY";
@@ -3303,11 +3599,11 @@ declare const AnalyzerCatalogResponseSchema: z.ZodObject<{
     description: z.ZodString;
     tool: z.ZodString;
     categories: z.ZodArray<z.ZodEnum<{
-      SECURITY: "SECURITY";
-      QUALITY: "QUALITY";
-      SECRETS: "SECRETS";
       DEPENDENCIES: "DEPENDENCIES";
+      SECRETS: "SECRETS";
+      SECURITY: "SECURITY";
       INFRASTRUCTURE: "INFRASTRUCTURE";
+      QUALITY: "QUALITY";
       MAINTAINABILITY: "MAINTAINABILITY";
       DUPLICATION: "DUPLICATION";
       TESTING: "TESTING";
@@ -3336,89 +3632,89 @@ declare const AnalyzerCatalogResponseSchema: z.ZodObject<{
     toolVersion: z.ZodNullable<z.ZodString>;
   }, z.core.$strip>>;
   defaults: z.ZodArray<z.ZodEnum<{
-    posture: "posture";
-    gitleaks: "gitleaks";
-    "secrets-history": "secrets-history";
+    "ai-signal": "ai-signal";
+    openapi: "openapi";
     osv: "osv";
-    vendored: "vendored";
+    "dep-health": "dep-health";
+    licenses: "licenses";
+    "rust-audit": "rust-audit";
+    "base-images": "base-images";
+    "hallucinated-deps": "hallucinated-deps";
     eol: "eol";
-    "supply-chain": "supply-chain";
+    activity: "activity";
+    "git-history": "git-history";
     sast: "sast";
     "sast-community": "sast-community";
-    bandit: "bandit";
-    gosec: "gosec";
-    "rust-audit": "rust-audit";
-    iac: "iac";
-    "base-images": "base-images";
-    workflows: "workflows";
     "code-smells": "code-smells";
+    "llm-app": "llm-app";
+    resilience: "resilience";
+    "data-access": "data-access";
+    gitleaks: "gitleaks";
+    "secrets-history": "secrets-history";
     complexity: "complexity";
     duplication: "duplication";
     tests: "tests";
     docs: "docs";
     accessibility: "accessibility";
     performance: "performance";
-    hygiene: "hygiene";
-    licenses: "licenses";
-    "dep-health": "dep-health";
-    activity: "activity";
-    "git-history": "git-history";
-    "hallucinated-deps": "hallucinated-deps";
     "ai-slop": "ai-slop";
     "vibe-stack": "vibe-stack";
-    "llm-app": "llm-app";
-    resilience: "resilience";
-    "data-access": "data-access";
     operability: "operability";
-    openapi: "openapi";
+    "supply-chain": "supply-chain";
+    posture: "posture";
+    hygiene: "hygiene";
+    vendored: "vendored";
     "web-assets": "web-assets";
+    workflows: "workflows";
+    iac: "iac";
+    bandit: "bandit";
+    gosec: "gosec";
     "privacy-exposure": "privacy-exposure";
     "privacy-flows": "privacy-flows";
     "privacy-lifecycle": "privacy-lifecycle";
-    "ai-signal": "ai-signal";
   }>>;
   quickScan: z.ZodObject<{
     analyzers: z.ZodArray<z.ZodEnum<{
-      posture: "posture";
-      gitleaks: "gitleaks";
-      "secrets-history": "secrets-history";
+      "ai-signal": "ai-signal";
+      openapi: "openapi";
       osv: "osv";
-      vendored: "vendored";
+      "dep-health": "dep-health";
+      licenses: "licenses";
+      "rust-audit": "rust-audit";
+      "base-images": "base-images";
+      "hallucinated-deps": "hallucinated-deps";
       eol: "eol";
-      "supply-chain": "supply-chain";
+      activity: "activity";
+      "git-history": "git-history";
       sast: "sast";
       "sast-community": "sast-community";
-      bandit: "bandit";
-      gosec: "gosec";
-      "rust-audit": "rust-audit";
-      iac: "iac";
-      "base-images": "base-images";
-      workflows: "workflows";
       "code-smells": "code-smells";
+      "llm-app": "llm-app";
+      resilience: "resilience";
+      "data-access": "data-access";
+      gitleaks: "gitleaks";
+      "secrets-history": "secrets-history";
       complexity: "complexity";
       duplication: "duplication";
       tests: "tests";
       docs: "docs";
       accessibility: "accessibility";
       performance: "performance";
-      hygiene: "hygiene";
-      licenses: "licenses";
-      "dep-health": "dep-health";
-      activity: "activity";
-      "git-history": "git-history";
-      "hallucinated-deps": "hallucinated-deps";
       "ai-slop": "ai-slop";
       "vibe-stack": "vibe-stack";
-      "llm-app": "llm-app";
-      resilience: "resilience";
-      "data-access": "data-access";
       operability: "operability";
-      openapi: "openapi";
+      "supply-chain": "supply-chain";
+      posture: "posture";
+      hygiene: "hygiene";
+      vendored: "vendored";
       "web-assets": "web-assets";
+      workflows: "workflows";
+      iac: "iac";
+      bandit: "bandit";
+      gosec: "gosec";
       "privacy-exposure": "privacy-exposure";
       "privacy-flows": "privacy-flows";
       "privacy-lifecycle": "privacy-lifecycle";
-      "ai-signal": "ai-signal";
     }>>;
     limit: z.ZodNumber;
     used: z.ZodNumber;
@@ -3541,8 +3837,8 @@ declare const PortfolioStandardsSchema: z.ZodObject<{
       fail: "fail";
       not_covered: "not_covered";
     }>;
-    id: z.ZodString;
     name: z.ZodString;
+    id: z.ZodString;
     total: z.ZodNumber;
     counts: z.ZodObject<{
       CRITICAL: z.ZodNumber;
@@ -3725,9 +4021,9 @@ declare const rubricComparisonSchema: z.ZodObject<{
     BLOCKED: "BLOCKED";
   }>;
   reasons: z.ZodArray<z.ZodEnum<{
+    TARGET_GATE: "TARGET_GATE";
     RUBRIC_CHANGED: "RUBRIC_CHANGED";
     JUDGE_CONTEXT_CHANGED: "JUDGE_CONTEXT_CHANGED";
-    TARGET_GATE: "TARGET_GATE";
     JUDGE_GATE: "JUDGE_GATE";
     TOTAL_COST_INCREASE: "TOTAL_COST_INCREASE";
     UNKNOWN_TOTAL_COST: "UNKNOWN_TOTAL_COST";
@@ -3984,9 +4280,9 @@ declare const embeddingComparisonSchema: z.ZodObject<{
     INCOMPLETE_RESULTS: "INCOMPLETE_RESULTS";
     REGRESSION_LIMIT: "REGRESSION_LIMIT";
     PASS_RATE_DROP: "PASS_RATE_DROP";
-    TARGET_GATE: "TARGET_GATE";
     EMBEDDING_CONFIG_CHANGED: "EMBEDDING_CONFIG_CHANGED";
     EMBEDDER_CONTEXT_CHANGED: "EMBEDDER_CONTEXT_CHANGED";
+    TARGET_GATE: "TARGET_GATE";
   }>>;
   target: z.ZodObject<{
     schemaVersion: z.ZodLiteral<1>;
@@ -4199,9 +4495,9 @@ declare const EvaluationRunListItemSchema: z.ZodObject<{
     embedding: "embedding";
   }>>;
   status: z.ZodEnum<{
-    FAILED: "FAILED";
     QUEUED: "QUEUED";
     RUNNING: "RUNNING";
+    FAILED: "FAILED";
     COMPLETED: "COMPLETED";
     CANCELED: "CANCELED";
   }>;
@@ -4242,9 +4538,9 @@ declare const EvaluationRunSchema: z.ZodObject<{
     embedding: "embedding";
   }>>;
   status: z.ZodEnum<{
-    FAILED: "FAILED";
     QUEUED: "QUEUED";
     RUNNING: "RUNNING";
+    FAILED: "FAILED";
     COMPLETED: "COMPLETED";
     CANCELED: "CANCELED";
   }>;
@@ -4483,10 +4779,10 @@ declare const EvaluationRunSchema: z.ZodObject<{
   result: z.ZodNullable<z.ZodObject<{
     schemaVersion: z.ZodLiteral<1>;
     engineVersion: z.ZodEnum<{
+      "0.3.0": "0.3.0";
       "0.0.0": "0.0.0";
       "0.1.0": "0.1.0";
       "0.2.0": "0.2.0";
-      "0.3.0": "0.3.0";
     }>;
     suiteHash: z.ZodString;
     suite: z.ZodObject<{
@@ -4699,9 +4995,9 @@ declare const EvaluationRunSchema: z.ZodObject<{
       }, z.core.$strict>>;
     }, z.core.$strict>;
     status: z.ZodEnum<{
-      CANCELED: "CANCELED";
       COMPLETED: "COMPLETED";
       FAILED: "FAILED";
+      CANCELED: "CANCELED";
     }>;
     verdict: z.ZodEnum<{
       PASS: "PASS";
@@ -4754,8 +5050,8 @@ declare const EvaluationRunSchema: z.ZodObject<{
       assertions: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         type: z.ZodEnum<{
-          equals: "equals";
           contains: "contains";
+          equals: "equals";
           "not-contains": "not-contains";
           "starts-with": "starts-with";
           "is-json": "is-json";
@@ -4782,15 +5078,15 @@ declare const EvaluationRunSchema: z.ZodObject<{
       }, z.core.$strict>>;
       score: z.ZodOptional<z.ZodNumber>;
       error: z.ZodOptional<z.ZodEnum<{
+        GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
+        CANCELED: "CANCELED";
+        TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
         PROVIDER_ERROR: "PROVIDER_ERROR";
         RATE_LIMITED: "RATE_LIMITED";
         INVALID_RESPONSE: "INVALID_RESPONSE";
         TIMEOUT: "TIMEOUT";
-        CANCELED: "CANCELED";
         CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
         USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
-        GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
-        TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
         TOOL_RESULT_MISSING: "TOOL_RESULT_MISSING";
         AGENT_STEP_LIMIT: "AGENT_STEP_LIMIT";
         INTERRUPTED: "INTERRUPTED";
@@ -4817,10 +5113,10 @@ declare const EvaluationRunSchema: z.ZodObject<{
     target: z.ZodObject<{
       schemaVersion: z.ZodLiteral<1>;
       engineVersion: z.ZodEnum<{
+        "0.3.0": "0.3.0";
         "0.0.0": "0.0.0";
         "0.1.0": "0.1.0";
         "0.2.0": "0.2.0";
-        "0.3.0": "0.3.0";
       }>;
       suiteHash: z.ZodString;
       suite: z.ZodObject<{
@@ -5033,9 +5329,9 @@ declare const EvaluationRunSchema: z.ZodObject<{
         }, z.core.$strict>>;
       }, z.core.$strict>;
       status: z.ZodEnum<{
-        CANCELED: "CANCELED";
         COMPLETED: "COMPLETED";
         FAILED: "FAILED";
+        CANCELED: "CANCELED";
       }>;
       verdict: z.ZodEnum<{
         PASS: "PASS";
@@ -5088,8 +5384,8 @@ declare const EvaluationRunSchema: z.ZodObject<{
         assertions: z.ZodArray<z.ZodObject<{
           id: z.ZodString;
           type: z.ZodEnum<{
-            equals: "equals";
             contains: "contains";
+            equals: "equals";
             "not-contains": "not-contains";
             "starts-with": "starts-with";
             "is-json": "is-json";
@@ -5116,15 +5412,15 @@ declare const EvaluationRunSchema: z.ZodObject<{
         }, z.core.$strict>>;
         score: z.ZodOptional<z.ZodNumber>;
         error: z.ZodOptional<z.ZodEnum<{
+          GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
+          CANCELED: "CANCELED";
+          TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
           PROVIDER_ERROR: "PROVIDER_ERROR";
           RATE_LIMITED: "RATE_LIMITED";
           INVALID_RESPONSE: "INVALID_RESPONSE";
           TIMEOUT: "TIMEOUT";
-          CANCELED: "CANCELED";
           CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
           USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
-          GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
-          TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
           TOOL_RESULT_MISSING: "TOOL_RESULT_MISSING";
           AGENT_STEP_LIMIT: "AGENT_STEP_LIMIT";
           INTERRUPTED: "INTERRUPTED";
@@ -5144,9 +5440,9 @@ declare const EvaluationRunSchema: z.ZodObject<{
     }, z.core.$strict>;
     judgeContextHash: z.ZodString;
     status: z.ZodEnum<{
-      CANCELED: "CANCELED";
       COMPLETED: "COMPLETED";
       FAILED: "FAILED";
+      CANCELED: "CANCELED";
     }>;
     verdict: z.ZodEnum<{
       PASS: "PASS";
@@ -5207,10 +5503,10 @@ declare const EvaluationRunSchema: z.ZodObject<{
         score: z.ZodOptional<z.ZodNumber>;
         rationale: z.ZodOptional<z.ZodString>;
         error: z.ZodOptional<z.ZodEnum<{
+          CANCELED: "CANCELED";
           PROVIDER_ERROR: "PROVIDER_ERROR";
           INVALID_RESPONSE: "INVALID_RESPONSE";
           TIMEOUT: "TIMEOUT";
-          CANCELED: "CANCELED";
           CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
           INTERRUPTED: "INTERRUPTED";
         }>>;
@@ -5240,8 +5536,8 @@ declare const EvaluationRunSchema: z.ZodObject<{
         }, z.core.$strict>;
       }, z.core.$strict>>;
       skipped: z.ZodOptional<z.ZodEnum<{
-        TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
         INPUT_LIMIT: "INPUT_LIMIT";
+        TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
       }>>;
     }, z.core.$strict>>;
   }, z.core.$strict>>>;
@@ -5262,10 +5558,10 @@ declare const EvaluationRunSchema: z.ZodObject<{
     target: z.ZodObject<{
       schemaVersion: z.ZodLiteral<1>;
       engineVersion: z.ZodEnum<{
+        "0.3.0": "0.3.0";
         "0.0.0": "0.0.0";
         "0.1.0": "0.1.0";
         "0.2.0": "0.2.0";
-        "0.3.0": "0.3.0";
       }>;
       suiteHash: z.ZodString;
       suite: z.ZodObject<{
@@ -5478,9 +5774,9 @@ declare const EvaluationRunSchema: z.ZodObject<{
         }, z.core.$strict>>;
       }, z.core.$strict>;
       status: z.ZodEnum<{
-        CANCELED: "CANCELED";
         COMPLETED: "COMPLETED";
         FAILED: "FAILED";
+        CANCELED: "CANCELED";
       }>;
       verdict: z.ZodEnum<{
         PASS: "PASS";
@@ -5533,8 +5829,8 @@ declare const EvaluationRunSchema: z.ZodObject<{
         assertions: z.ZodArray<z.ZodObject<{
           id: z.ZodString;
           type: z.ZodEnum<{
-            equals: "equals";
             contains: "contains";
+            equals: "equals";
             "not-contains": "not-contains";
             "starts-with": "starts-with";
             "is-json": "is-json";
@@ -5561,15 +5857,15 @@ declare const EvaluationRunSchema: z.ZodObject<{
         }, z.core.$strict>>;
         score: z.ZodOptional<z.ZodNumber>;
         error: z.ZodOptional<z.ZodEnum<{
+          GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
+          CANCELED: "CANCELED";
+          TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
           PROVIDER_ERROR: "PROVIDER_ERROR";
           RATE_LIMITED: "RATE_LIMITED";
           INVALID_RESPONSE: "INVALID_RESPONSE";
           TIMEOUT: "TIMEOUT";
-          CANCELED: "CANCELED";
           CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
           USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
-          GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
-          TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
           TOOL_RESULT_MISSING: "TOOL_RESULT_MISSING";
           AGENT_STEP_LIMIT: "AGENT_STEP_LIMIT";
           INTERRUPTED: "INTERRUPTED";
@@ -5585,9 +5881,9 @@ declare const EvaluationRunSchema: z.ZodObject<{
     }, z.core.$strict>;
     embedderContextHash: z.ZodString;
     status: z.ZodEnum<{
-      CANCELED: "CANCELED";
       COMPLETED: "COMPLETED";
       FAILED: "FAILED";
+      CANCELED: "CANCELED";
     }>;
     verdict: z.ZodEnum<{
       PASS: "PASS";
@@ -5638,10 +5934,10 @@ declare const EvaluationRunSchema: z.ZodObject<{
         }, z.core.$strict>>;
         latencyMs: z.ZodOptional<z.ZodNumber>;
         error: z.ZodOptional<z.ZodEnum<{
+          CANCELED: "CANCELED";
           PROVIDER_ERROR: "PROVIDER_ERROR";
           INVALID_RESPONSE: "INVALID_RESPONSE";
           TIMEOUT: "TIMEOUT";
-          CANCELED: "CANCELED";
           CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
           USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
           INTERRUPTED: "INTERRUPTED";
@@ -6897,9 +7193,9 @@ declare const EvaluationScheduleTrendPointSchema: z.ZodObject<{
   id: z.ZodUUID;
   createdAt: z.ZodISODateTime;
   status: z.ZodEnum<{
-    FAILED: "FAILED";
     QUEUED: "QUEUED";
     RUNNING: "RUNNING";
+    FAILED: "FAILED";
     COMPLETED: "COMPLETED";
     CANCELED: "CANCELED";
   }>;
@@ -6992,10 +7288,10 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
     target: z.ZodObject<{
       schemaVersion: z.ZodLiteral<1>;
       engineVersion: z.ZodEnum<{
+        "0.3.0": "0.3.0";
         "0.0.0": "0.0.0";
         "0.1.0": "0.1.0";
         "0.2.0": "0.2.0";
-        "0.3.0": "0.3.0";
       }>;
       suiteHash: z.ZodString;
       suite: z.ZodObject<{
@@ -7208,9 +7504,9 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
         }, z.core.$strict>>;
       }, z.core.$strict>;
       status: z.ZodEnum<{
-        CANCELED: "CANCELED";
         COMPLETED: "COMPLETED";
         FAILED: "FAILED";
+        CANCELED: "CANCELED";
       }>;
       verdict: z.ZodEnum<{
         PASS: "PASS";
@@ -7263,8 +7559,8 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
         assertions: z.ZodArray<z.ZodObject<{
           id: z.ZodString;
           type: z.ZodEnum<{
-            equals: "equals";
             contains: "contains";
+            equals: "equals";
             "not-contains": "not-contains";
             "starts-with": "starts-with";
             "is-json": "is-json";
@@ -7291,15 +7587,15 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
         }, z.core.$strict>>;
         score: z.ZodOptional<z.ZodNumber>;
         error: z.ZodOptional<z.ZodEnum<{
+          GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
+          CANCELED: "CANCELED";
+          TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
           PROVIDER_ERROR: "PROVIDER_ERROR";
           RATE_LIMITED: "RATE_LIMITED";
           INVALID_RESPONSE: "INVALID_RESPONSE";
           TIMEOUT: "TIMEOUT";
-          CANCELED: "CANCELED";
           CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
           USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
-          GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
-          TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
           TOOL_RESULT_MISSING: "TOOL_RESULT_MISSING";
           AGENT_STEP_LIMIT: "AGENT_STEP_LIMIT";
           INTERRUPTED: "INTERRUPTED";
@@ -7319,9 +7615,9 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
     }, z.core.$strict>;
     judgeContextHash: z.ZodString;
     status: z.ZodEnum<{
-      CANCELED: "CANCELED";
       COMPLETED: "COMPLETED";
       FAILED: "FAILED";
+      CANCELED: "CANCELED";
     }>;
     verdict: z.ZodEnum<{
       PASS: "PASS";
@@ -7382,10 +7678,10 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
         score: z.ZodOptional<z.ZodNumber>;
         rationale: z.ZodOptional<z.ZodString>;
         error: z.ZodOptional<z.ZodEnum<{
+          CANCELED: "CANCELED";
           PROVIDER_ERROR: "PROVIDER_ERROR";
           INVALID_RESPONSE: "INVALID_RESPONSE";
           TIMEOUT: "TIMEOUT";
-          CANCELED: "CANCELED";
           CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
           INTERRUPTED: "INTERRUPTED";
         }>>;
@@ -7415,8 +7711,8 @@ declare const EvaluationReviewTemplateSchema: z.ZodObject<{
         }, z.core.$strict>;
       }, z.core.$strict>>;
       skipped: z.ZodOptional<z.ZodEnum<{
-        TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
         INPUT_LIMIT: "INPUT_LIMIT";
+        TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
       }>>;
     }, z.core.$strict>>;
   }, z.core.$strict>;
@@ -7451,10 +7747,10 @@ declare const EvaluationReviewSchema: z.ZodObject<{
       target: z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
         engineVersion: z.ZodEnum<{
+          "0.3.0": "0.3.0";
           "0.0.0": "0.0.0";
           "0.1.0": "0.1.0";
           "0.2.0": "0.2.0";
-          "0.3.0": "0.3.0";
         }>;
         suiteHash: z.ZodString;
         suite: z.ZodObject<{
@@ -7667,9 +7963,9 @@ declare const EvaluationReviewSchema: z.ZodObject<{
           }, z.core.$strict>>;
         }, z.core.$strict>;
         status: z.ZodEnum<{
-          CANCELED: "CANCELED";
           COMPLETED: "COMPLETED";
           FAILED: "FAILED";
+          CANCELED: "CANCELED";
         }>;
         verdict: z.ZodEnum<{
           PASS: "PASS";
@@ -7722,8 +8018,8 @@ declare const EvaluationReviewSchema: z.ZodObject<{
           assertions: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             type: z.ZodEnum<{
-              equals: "equals";
               contains: "contains";
+              equals: "equals";
               "not-contains": "not-contains";
               "starts-with": "starts-with";
               "is-json": "is-json";
@@ -7750,15 +8046,15 @@ declare const EvaluationReviewSchema: z.ZodObject<{
           }, z.core.$strict>>;
           score: z.ZodOptional<z.ZodNumber>;
           error: z.ZodOptional<z.ZodEnum<{
+            GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
+            CANCELED: "CANCELED";
+            TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
             PROVIDER_ERROR: "PROVIDER_ERROR";
             RATE_LIMITED: "RATE_LIMITED";
             INVALID_RESPONSE: "INVALID_RESPONSE";
             TIMEOUT: "TIMEOUT";
-            CANCELED: "CANCELED";
             CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
             USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
-            GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
-            TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
             TOOL_RESULT_MISSING: "TOOL_RESULT_MISSING";
             AGENT_STEP_LIMIT: "AGENT_STEP_LIMIT";
             INTERRUPTED: "INTERRUPTED";
@@ -7778,9 +8074,9 @@ declare const EvaluationReviewSchema: z.ZodObject<{
       }, z.core.$strict>;
       judgeContextHash: z.ZodString;
       status: z.ZodEnum<{
-        CANCELED: "CANCELED";
         COMPLETED: "COMPLETED";
         FAILED: "FAILED";
+        CANCELED: "CANCELED";
       }>;
       verdict: z.ZodEnum<{
         PASS: "PASS";
@@ -7841,10 +8137,10 @@ declare const EvaluationReviewSchema: z.ZodObject<{
           score: z.ZodOptional<z.ZodNumber>;
           rationale: z.ZodOptional<z.ZodString>;
           error: z.ZodOptional<z.ZodEnum<{
+            CANCELED: "CANCELED";
             PROVIDER_ERROR: "PROVIDER_ERROR";
             INVALID_RESPONSE: "INVALID_RESPONSE";
             TIMEOUT: "TIMEOUT";
-            CANCELED: "CANCELED";
             CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
             INTERRUPTED: "INTERRUPTED";
           }>>;
@@ -7874,8 +8170,8 @@ declare const EvaluationReviewSchema: z.ZodObject<{
           }, z.core.$strict>;
         }, z.core.$strict>>;
         skipped: z.ZodOptional<z.ZodEnum<{
-          TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
           INPUT_LIMIT: "INPUT_LIMIT";
+          TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
         }>>;
       }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -7982,10 +8278,10 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
       target: z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
         engineVersion: z.ZodEnum<{
+          "0.3.0": "0.3.0";
           "0.0.0": "0.0.0";
           "0.1.0": "0.1.0";
           "0.2.0": "0.2.0";
-          "0.3.0": "0.3.0";
         }>;
         suiteHash: z.ZodString;
         suite: z.ZodObject<{
@@ -8198,9 +8494,9 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
           }, z.core.$strict>>;
         }, z.core.$strict>;
         status: z.ZodEnum<{
-          CANCELED: "CANCELED";
           COMPLETED: "COMPLETED";
           FAILED: "FAILED";
+          CANCELED: "CANCELED";
         }>;
         verdict: z.ZodEnum<{
           PASS: "PASS";
@@ -8253,8 +8549,8 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
           assertions: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             type: z.ZodEnum<{
-              equals: "equals";
               contains: "contains";
+              equals: "equals";
               "not-contains": "not-contains";
               "starts-with": "starts-with";
               "is-json": "is-json";
@@ -8281,15 +8577,15 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
           }, z.core.$strict>>;
           score: z.ZodOptional<z.ZodNumber>;
           error: z.ZodOptional<z.ZodEnum<{
+            GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
+            CANCELED: "CANCELED";
+            TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
             PROVIDER_ERROR: "PROVIDER_ERROR";
             RATE_LIMITED: "RATE_LIMITED";
             INVALID_RESPONSE: "INVALID_RESPONSE";
             TIMEOUT: "TIMEOUT";
-            CANCELED: "CANCELED";
             CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
             USAGE_BUDGET_EXCEEDED: "USAGE_BUDGET_EXCEEDED";
-            GRADING_LIMIT_EXCEEDED: "GRADING_LIMIT_EXCEEDED";
-            TRACE_UNAVAILABLE: "TRACE_UNAVAILABLE";
             TOOL_RESULT_MISSING: "TOOL_RESULT_MISSING";
             AGENT_STEP_LIMIT: "AGENT_STEP_LIMIT";
             INTERRUPTED: "INTERRUPTED";
@@ -8309,9 +8605,9 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
       }, z.core.$strict>;
       judgeContextHash: z.ZodString;
       status: z.ZodEnum<{
-        CANCELED: "CANCELED";
         COMPLETED: "COMPLETED";
         FAILED: "FAILED";
+        CANCELED: "CANCELED";
       }>;
       verdict: z.ZodEnum<{
         PASS: "PASS";
@@ -8372,10 +8668,10 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
           score: z.ZodOptional<z.ZodNumber>;
           rationale: z.ZodOptional<z.ZodString>;
           error: z.ZodOptional<z.ZodEnum<{
+            CANCELED: "CANCELED";
             PROVIDER_ERROR: "PROVIDER_ERROR";
             INVALID_RESPONSE: "INVALID_RESPONSE";
             TIMEOUT: "TIMEOUT";
-            CANCELED: "CANCELED";
             CALL_BUDGET_EXCEEDED: "CALL_BUDGET_EXCEEDED";
             INTERRUPTED: "INTERRUPTED";
           }>>;
@@ -8405,8 +8701,8 @@ declare const EvaluationReviewConsensusSchema: z.ZodObject<{
           }, z.core.$strict>;
         }, z.core.$strict>>;
         skipped: z.ZodOptional<z.ZodEnum<{
-          TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
           INPUT_LIMIT: "INPUT_LIMIT";
+          TARGET_INCOMPLETE: "TARGET_INCOMPLETE";
         }>>;
       }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -9101,9 +9397,9 @@ declare const SharedReportSchema: z.ZodObject<{
   }>;
   partial: z.ZodBoolean;
   categoryScores: z.ZodRecord<z.ZodEnum<{
-    SECURITY: "SECURITY";
-    SECRETS: "SECRETS";
     DEPENDENCIES: "DEPENDENCIES";
+    SECRETS: "SECRETS";
+    SECURITY: "SECURITY";
     INFRASTRUCTURE: "INFRASTRUCTURE";
     QUALITY: "QUALITY";
     MAINTAINABILITY: "MAINTAINABILITY";
@@ -9148,26 +9444,27 @@ declare const SharedReportSchema: z.ZodObject<{
   counts: z.ZodObject<{
     total: z.ZodNumber;
     bySeverity: z.ZodRecord<z.ZodEnum<{
+      CRITICAL: "CRITICAL";
       HIGH: "HIGH";
       MEDIUM: "MEDIUM";
       LOW: "LOW";
       INFO: "INFO";
-      CRITICAL: "CRITICAL";
     }>, z.ZodNumber>;
   }, z.core.$strip>;
   topFindings: z.ZodArray<z.ZodObject<{
     title: z.ZodString;
+    ruleId: z.ZodOptional<z.ZodString>;
     severity: z.ZodEnum<{
+      CRITICAL: "CRITICAL";
       HIGH: "HIGH";
       MEDIUM: "MEDIUM";
       LOW: "LOW";
       INFO: "INFO";
-      CRITICAL: "CRITICAL";
     }>;
     category: z.ZodEnum<{
-      SECURITY: "SECURITY";
-      SECRETS: "SECRETS";
       DEPENDENCIES: "DEPENDENCIES";
+      SECRETS: "SECRETS";
+      SECURITY: "SECURITY";
       INFRASTRUCTURE: "INFRASTRUCTURE";
       QUALITY: "QUALITY";
       MAINTAINABILITY: "MAINTAINABILITY";
@@ -9235,9 +9532,9 @@ declare const OrgPolicyVersionDetailSchema: z.ZodObject<{
         INFO: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
       }, z.core.$strict>>;
       categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-        SECURITY: "SECURITY";
-        SECRETS: "SECRETS";
         DEPENDENCIES: "DEPENDENCIES";
+        SECRETS: "SECRETS";
+        SECURITY: "SECURITY";
         INFRASTRUCTURE: "INFRASTRUCTURE";
         QUALITY: "QUALITY";
         MAINTAINABILITY: "MAINTAINABILITY";
@@ -9314,46 +9611,46 @@ declare const OrgPolicyVersionDetailSchema: z.ZodObject<{
         GIT_HISTORY: "GIT_HISTORY";
       }>>>;
       analyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        "ai-signal": "ai-signal";
         openapi: "openapi";
-        posture: "posture";
-        gitleaks: "gitleaks";
-        "secrets-history": "secrets-history";
         osv: "osv";
-        vendored: "vendored";
+        "dep-health": "dep-health";
+        licenses: "licenses";
+        "rust-audit": "rust-audit";
+        "base-images": "base-images";
+        "hallucinated-deps": "hallucinated-deps";
         eol: "eol";
-        "supply-chain": "supply-chain";
+        activity: "activity";
+        "git-history": "git-history";
         sast: "sast";
         "sast-community": "sast-community";
-        bandit: "bandit";
-        gosec: "gosec";
-        "rust-audit": "rust-audit";
-        iac: "iac";
-        "base-images": "base-images";
-        workflows: "workflows";
         "code-smells": "code-smells";
+        "llm-app": "llm-app";
+        resilience: "resilience";
+        "data-access": "data-access";
+        gitleaks: "gitleaks";
+        "secrets-history": "secrets-history";
         complexity: "complexity";
         duplication: "duplication";
         tests: "tests";
         docs: "docs";
         accessibility: "accessibility";
         performance: "performance";
-        hygiene: "hygiene";
-        licenses: "licenses";
-        "dep-health": "dep-health";
-        activity: "activity";
-        "git-history": "git-history";
-        "hallucinated-deps": "hallucinated-deps";
         "ai-slop": "ai-slop";
         "vibe-stack": "vibe-stack";
-        "llm-app": "llm-app";
-        resilience: "resilience";
-        "data-access": "data-access";
         operability: "operability";
+        "supply-chain": "supply-chain";
+        posture: "posture";
+        hygiene: "hygiene";
+        vendored: "vendored";
         "web-assets": "web-assets";
+        workflows: "workflows";
+        iac: "iac";
+        bandit: "bandit";
+        gosec: "gosec";
         "privacy-exposure": "privacy-exposure";
         "privacy-flows": "privacy-flows";
         "privacy-lifecycle": "privacy-lifecycle";
-        "ai-signal": "ai-signal";
       }>>>;
     }, z.core.$strict>>;
     repoOverrides: z.ZodDefault<z.ZodObject<{
@@ -9412,9 +9709,9 @@ declare const OrgPolicyResponseSchema: z.ZodObject<{
           INFO: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         }, z.core.$strict>>;
         categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-          SECURITY: "SECURITY";
-          SECRETS: "SECRETS";
           DEPENDENCIES: "DEPENDENCIES";
+          SECRETS: "SECRETS";
+          SECURITY: "SECURITY";
           INFRASTRUCTURE: "INFRASTRUCTURE";
           QUALITY: "QUALITY";
           MAINTAINABILITY: "MAINTAINABILITY";
@@ -9491,46 +9788,46 @@ declare const OrgPolicyResponseSchema: z.ZodObject<{
           GIT_HISTORY: "GIT_HISTORY";
         }>>>;
         analyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+          "ai-signal": "ai-signal";
           openapi: "openapi";
-          posture: "posture";
-          gitleaks: "gitleaks";
-          "secrets-history": "secrets-history";
           osv: "osv";
-          vendored: "vendored";
+          "dep-health": "dep-health";
+          licenses: "licenses";
+          "rust-audit": "rust-audit";
+          "base-images": "base-images";
+          "hallucinated-deps": "hallucinated-deps";
           eol: "eol";
-          "supply-chain": "supply-chain";
+          activity: "activity";
+          "git-history": "git-history";
           sast: "sast";
           "sast-community": "sast-community";
-          bandit: "bandit";
-          gosec: "gosec";
-          "rust-audit": "rust-audit";
-          iac: "iac";
-          "base-images": "base-images";
-          workflows: "workflows";
           "code-smells": "code-smells";
+          "llm-app": "llm-app";
+          resilience: "resilience";
+          "data-access": "data-access";
+          gitleaks: "gitleaks";
+          "secrets-history": "secrets-history";
           complexity: "complexity";
           duplication: "duplication";
           tests: "tests";
           docs: "docs";
           accessibility: "accessibility";
           performance: "performance";
-          hygiene: "hygiene";
-          licenses: "licenses";
-          "dep-health": "dep-health";
-          activity: "activity";
-          "git-history": "git-history";
-          "hallucinated-deps": "hallucinated-deps";
           "ai-slop": "ai-slop";
           "vibe-stack": "vibe-stack";
-          "llm-app": "llm-app";
-          resilience: "resilience";
-          "data-access": "data-access";
           operability: "operability";
+          "supply-chain": "supply-chain";
+          posture: "posture";
+          hygiene: "hygiene";
+          vendored: "vendored";
           "web-assets": "web-assets";
+          workflows: "workflows";
+          iac: "iac";
+          bandit: "bandit";
+          gosec: "gosec";
           "privacy-exposure": "privacy-exposure";
           "privacy-flows": "privacy-flows";
           "privacy-lifecycle": "privacy-lifecycle";
-          "ai-signal": "ai-signal";
         }>>>;
       }, z.core.$strict>>;
       repoOverrides: z.ZodDefault<z.ZodObject<{
@@ -9552,9 +9849,9 @@ declare const OrgPolicyResponseSchema: z.ZodObject<{
         INFO: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
       }, z.core.$strict>>;
       categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-        SECURITY: "SECURITY";
-        SECRETS: "SECRETS";
         DEPENDENCIES: "DEPENDENCIES";
+        SECRETS: "SECRETS";
+        SECURITY: "SECURITY";
         INFRASTRUCTURE: "INFRASTRUCTURE";
         QUALITY: "QUALITY";
         MAINTAINABILITY: "MAINTAINABILITY";
@@ -9631,46 +9928,46 @@ declare const OrgPolicyResponseSchema: z.ZodObject<{
         GIT_HISTORY: "GIT_HISTORY";
       }>>>;
       analyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        "ai-signal": "ai-signal";
         openapi: "openapi";
-        posture: "posture";
-        gitleaks: "gitleaks";
-        "secrets-history": "secrets-history";
         osv: "osv";
-        vendored: "vendored";
+        "dep-health": "dep-health";
+        licenses: "licenses";
+        "rust-audit": "rust-audit";
+        "base-images": "base-images";
+        "hallucinated-deps": "hallucinated-deps";
         eol: "eol";
-        "supply-chain": "supply-chain";
+        activity: "activity";
+        "git-history": "git-history";
         sast: "sast";
         "sast-community": "sast-community";
-        bandit: "bandit";
-        gosec: "gosec";
-        "rust-audit": "rust-audit";
-        iac: "iac";
-        "base-images": "base-images";
-        workflows: "workflows";
         "code-smells": "code-smells";
+        "llm-app": "llm-app";
+        resilience: "resilience";
+        "data-access": "data-access";
+        gitleaks: "gitleaks";
+        "secrets-history": "secrets-history";
         complexity: "complexity";
         duplication: "duplication";
         tests: "tests";
         docs: "docs";
         accessibility: "accessibility";
         performance: "performance";
-        hygiene: "hygiene";
-        licenses: "licenses";
-        "dep-health": "dep-health";
-        activity: "activity";
-        "git-history": "git-history";
-        "hallucinated-deps": "hallucinated-deps";
         "ai-slop": "ai-slop";
         "vibe-stack": "vibe-stack";
-        "llm-app": "llm-app";
-        resilience: "resilience";
-        "data-access": "data-access";
         operability: "operability";
+        "supply-chain": "supply-chain";
+        posture: "posture";
+        hygiene: "hygiene";
+        vendored: "vendored";
         "web-assets": "web-assets";
+        workflows: "workflows";
+        iac: "iac";
+        bandit: "bandit";
+        gosec: "gosec";
         "privacy-exposure": "privacy-exposure";
         "privacy-flows": "privacy-flows";
         "privacy-lifecycle": "privacy-lifecycle";
-        "ai-signal": "ai-signal";
       }>>>;
     }, z.core.$strict>>;
     repoOverrides: z.ZodDefault<z.ZodObject<{
@@ -9699,9 +9996,9 @@ declare const UpdateOrgPolicyInputSchema: z.ZodObject<{
         INFO: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
       }, z.core.$strict>>;
       categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-        SECURITY: "SECURITY";
-        SECRETS: "SECRETS";
         DEPENDENCIES: "DEPENDENCIES";
+        SECRETS: "SECRETS";
+        SECURITY: "SECURITY";
         INFRASTRUCTURE: "INFRASTRUCTURE";
         QUALITY: "QUALITY";
         MAINTAINABILITY: "MAINTAINABILITY";
@@ -9778,46 +10075,46 @@ declare const UpdateOrgPolicyInputSchema: z.ZodObject<{
         GIT_HISTORY: "GIT_HISTORY";
       }>>>;
       analyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        "ai-signal": "ai-signal";
         openapi: "openapi";
-        posture: "posture";
-        gitleaks: "gitleaks";
-        "secrets-history": "secrets-history";
         osv: "osv";
-        vendored: "vendored";
+        "dep-health": "dep-health";
+        licenses: "licenses";
+        "rust-audit": "rust-audit";
+        "base-images": "base-images";
+        "hallucinated-deps": "hallucinated-deps";
         eol: "eol";
-        "supply-chain": "supply-chain";
+        activity: "activity";
+        "git-history": "git-history";
         sast: "sast";
         "sast-community": "sast-community";
-        bandit: "bandit";
-        gosec: "gosec";
-        "rust-audit": "rust-audit";
-        iac: "iac";
-        "base-images": "base-images";
-        workflows: "workflows";
         "code-smells": "code-smells";
+        "llm-app": "llm-app";
+        resilience: "resilience";
+        "data-access": "data-access";
+        gitleaks: "gitleaks";
+        "secrets-history": "secrets-history";
         complexity: "complexity";
         duplication: "duplication";
         tests: "tests";
         docs: "docs";
         accessibility: "accessibility";
         performance: "performance";
-        hygiene: "hygiene";
-        licenses: "licenses";
-        "dep-health": "dep-health";
-        activity: "activity";
-        "git-history": "git-history";
-        "hallucinated-deps": "hallucinated-deps";
         "ai-slop": "ai-slop";
         "vibe-stack": "vibe-stack";
-        "llm-app": "llm-app";
-        resilience: "resilience";
-        "data-access": "data-access";
         operability: "operability";
+        "supply-chain": "supply-chain";
+        posture: "posture";
+        hygiene: "hygiene";
+        vendored: "vendored";
         "web-assets": "web-assets";
+        workflows: "workflows";
+        iac: "iac";
+        bandit: "bandit";
+        gosec: "gosec";
         "privacy-exposure": "privacy-exposure";
         "privacy-flows": "privacy-flows";
         "privacy-lifecycle": "privacy-lifecycle";
-        "ai-signal": "ai-signal";
       }>>>;
     }, z.core.$strict>>;
     repoOverrides: z.ZodDefault<z.ZodObject<{
@@ -9853,9 +10150,9 @@ declare const PolicyValidationResultSchema: z.ZodObject<{
         INFO: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
       }, z.core.$strict>>;
       categories: z.ZodDefault<z.ZodArray<z.ZodEnum<{
-        SECURITY: "SECURITY";
-        SECRETS: "SECRETS";
         DEPENDENCIES: "DEPENDENCIES";
+        SECRETS: "SECRETS";
+        SECURITY: "SECURITY";
         INFRASTRUCTURE: "INFRASTRUCTURE";
         QUALITY: "QUALITY";
         MAINTAINABILITY: "MAINTAINABILITY";
@@ -9932,46 +10229,46 @@ declare const PolicyValidationResultSchema: z.ZodObject<{
         GIT_HISTORY: "GIT_HISTORY";
       }>>>;
       analyzers: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        "ai-signal": "ai-signal";
         openapi: "openapi";
-        posture: "posture";
-        gitleaks: "gitleaks";
-        "secrets-history": "secrets-history";
         osv: "osv";
-        vendored: "vendored";
+        "dep-health": "dep-health";
+        licenses: "licenses";
+        "rust-audit": "rust-audit";
+        "base-images": "base-images";
+        "hallucinated-deps": "hallucinated-deps";
         eol: "eol";
-        "supply-chain": "supply-chain";
+        activity: "activity";
+        "git-history": "git-history";
         sast: "sast";
         "sast-community": "sast-community";
-        bandit: "bandit";
-        gosec: "gosec";
-        "rust-audit": "rust-audit";
-        iac: "iac";
-        "base-images": "base-images";
-        workflows: "workflows";
         "code-smells": "code-smells";
+        "llm-app": "llm-app";
+        resilience: "resilience";
+        "data-access": "data-access";
+        gitleaks: "gitleaks";
+        "secrets-history": "secrets-history";
         complexity: "complexity";
         duplication: "duplication";
         tests: "tests";
         docs: "docs";
         accessibility: "accessibility";
         performance: "performance";
-        hygiene: "hygiene";
-        licenses: "licenses";
-        "dep-health": "dep-health";
-        activity: "activity";
-        "git-history": "git-history";
-        "hallucinated-deps": "hallucinated-deps";
         "ai-slop": "ai-slop";
         "vibe-stack": "vibe-stack";
-        "llm-app": "llm-app";
-        resilience: "resilience";
-        "data-access": "data-access";
         operability: "operability";
+        "supply-chain": "supply-chain";
+        posture: "posture";
+        hygiene: "hygiene";
+        vendored: "vendored";
         "web-assets": "web-assets";
+        workflows: "workflows";
+        iac: "iac";
+        bandit: "bandit";
+        gosec: "gosec";
         "privacy-exposure": "privacy-exposure";
         "privacy-flows": "privacy-flows";
         "privacy-lifecycle": "privacy-lifecycle";
-        "ai-signal": "ai-signal";
       }>>>;
     }, z.core.$strict>>;
     repoOverrides: z.ZodDefault<z.ZodObject<{
@@ -9986,19 +10283,19 @@ declare const PolicyValidationResultSchema: z.ZodObject<{
 }, z.core.$strip>;
 type PolicyValidationResult = z.infer<typeof PolicyValidationResultSchema>;
 declare const RequestPolicyExceptionInputSchema: z.ZodObject<{
-  detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-  reason: z.ZodString;
-  path: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-  expiresAt: z.ZodUnion<[
-    z.ZodISODateTime,
-    z.ZodISODate
-  ]>;
   rule: z.ZodEnum<{
     finding: "finding";
     component: "component";
     license: "license";
     vulnerability: "vulnerability";
   }>;
+  path: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+  reason: z.ZodString;
+  expiresAt: z.ZodUnion<[
+    z.ZodISODateTime,
+    z.ZodISODate
+  ]>;
+  detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
   target: z.ZodString;
 }, z.core.$strict>;
 type RequestPolicyExceptionInput = z.infer<typeof RequestPolicyExceptionInputSchema>;
@@ -10028,8 +10325,8 @@ declare const DeterministicFixSchema: z.ZodObject<{
 type DeterministicFix = z.infer<typeof DeterministicFixSchema>;
 declare const AgentCheckEcosystemSchema: z.ZodEnum<{
   npm: "npm";
-  go: "go";
   pypi: "pypi";
+  go: "go";
   cargo: "cargo";
   rubygems: "rubygems";
   nuget: "nuget";
@@ -10047,8 +10344,8 @@ type AgentCheckPackage = z.infer<typeof AgentCheckPackageSchema>;
 declare const CheckPackagesInputSchema: z.ZodObject<{
   ecosystem: z.ZodEnum<{
     npm: "npm";
-    go: "go";
     pypi: "pypi";
+    go: "go";
     cargo: "cargo";
     rubygems: "rubygems";
     nuget: "nuget";
@@ -10074,17 +10371,17 @@ declare const ScanChangesInputSchema: z.ZodObject<{
 type ScanChangesInput = z.infer<typeof ScanChangesInputSchema>;
 declare const AgentCheckResultSchema: z.ZodObject<{
   verdict: z.ZodEnum<{
+    warn: "warn";
     block: "block";
     allow: "allow";
-    warn: "warn";
   }>;
   items: z.ZodArray<z.ZodObject<{
     name: z.ZodString;
     version: z.ZodOptional<z.ZodString>;
     verdict: z.ZodEnum<{
+      warn: "warn";
       block: "block";
       allow: "allow";
-      warn: "warn";
     }>;
     reasons: z.ZodArray<z.ZodObject<{
       code: z.ZodEnum<{
@@ -10106,9 +10403,9 @@ declare const AgentCheckResultSchema: z.ZodObject<{
 type AgentCheckResult = z.infer<typeof AgentCheckResultSchema>;
 declare const ScanChangesResultSchema: z.ZodObject<{
   verdict: z.ZodEnum<{
+    warn: "warn";
     block: "block";
     allow: "allow";
-    warn: "warn";
   }>;
   findings: z.ZodArray<z.ZodObject<{
     path: z.ZodString;
@@ -10134,9 +10431,9 @@ declare const ScanChangesResultSchema: z.ZodObject<{
       AI_CODE_RISK: "AI_CODE_RISK";
     }>;
     verdict: z.ZodEnum<{
+      warn: "warn";
       block: "block";
       allow: "allow";
-      warn: "warn";
     }>;
   }, z.core.$strip>>;
   filesScanned: z.ZodNumber;
@@ -10152,9 +10449,9 @@ type TriageFindingsInput = z.infer<typeof TriageFindingsInputSchema>;
 declare const TriageFindingResultSchema: z.ZodObject<{
   findingId: z.ZodUUID;
   status: z.ZodEnum<{
-    TRIAGED: "TRIAGED";
     SKIPPED: "SKIPPED";
     FAILED: "FAILED";
+    TRIAGED: "TRIAGED";
   }>;
   reason: z.ZodOptional<z.ZodEnum<{
     NOT_ELIGIBLE: "NOT_ELIGIBLE";
@@ -10229,8 +10526,8 @@ declare const AiFixPreviewSchema: z.ZodObject<{
   explanation: z.ZodString;
   confidence: z.ZodEnum<{
     medium: "medium";
-    high: "high";
     low: "low";
+    high: "high";
   }>;
   provider: z.ZodUnion<readonly [
     z.ZodUnion<readonly [
@@ -10430,16 +10727,16 @@ declare const WorkItemSchema: z.ZodObject<{
     UNVERIFIABLE: "UNVERIFIABLE";
   }>>;
   verificationBaseline: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-    auditId: z.ZodUUID;
-    commitSha: z.ZodString;
+    quickScan: z.ZodBoolean;
+    excludeAssets: z.ZodBoolean;
+    analyzerId: z.ZodString;
     ref: z.ZodString;
     createdAt: z.ZodISODateTime;
-    analyzerId: z.ZodString;
     analyzers: z.ZodDefault<z.ZodArray<z.ZodString>>;
-    scanVersion: z.ZodNullable<z.ZodString>;
+    commitSha: z.ZodString;
+    auditId: z.ZodUUID;
     toolVersion: z.ZodNullable<z.ZodString>;
-    excludeAssets: z.ZodBoolean;
-    quickScan: z.ZodBoolean;
+    scanVersion: z.ZodNullable<z.ZodString>;
   }, z.core.$strip>>>;
   verification: z.ZodDefault<z.ZodNullable<z.ZodObject<{
     auditId: z.ZodUUID;
@@ -10448,6 +10745,10 @@ declare const WorkItemSchema: z.ZodObject<{
     auditCreatedAt: z.ZodISODateTime;
     checkedAt: z.ZodISODateTime;
     reason: z.ZodEnum<{
+      NON_DETERMINISTIC: "NON_DETERMINISTIC";
+      SCOPE_CHANGED: "SCOPE_CHANGED";
+      COVERAGE_INCOMPLETE: "COVERAGE_INCOMPLETE";
+      DIFFERENT_REF: "DIFFERENT_REF";
       FINGERPRINT_OBSERVED: "FINGERPRINT_OBSERVED";
       RELATED_FINDING_OBSERVED: "RELATED_FINDING_OBSERVED";
       AMBIGUOUS_FINDING_MATCH: "AMBIGUOUS_FINDING_MATCH";
@@ -10455,13 +10756,9 @@ declare const WorkItemSchema: z.ZodObject<{
       NO_BASELINE: "NO_BASELINE";
       AUDIT_INCOMPLETE: "AUDIT_INCOMPLETE";
       NOT_NEWER: "NOT_NEWER";
-      DIFFERENT_REF: "DIFFERENT_REF";
       FIX_COMMIT_MISMATCH: "FIX_COMMIT_MISMATCH";
-      SCOPE_CHANGED: "SCOPE_CHANGED";
       VERSION_UNKNOWN_OR_CHANGED: "VERSION_UNKNOWN_OR_CHANGED";
       ANALYZER_INCOMPLETE: "ANALYZER_INCOMPLETE";
-      COVERAGE_INCOMPLETE: "COVERAGE_INCOMPLETE";
-      NON_DETERMINISTIC: "NON_DETERMINISTIC";
     }>;
     matchedFindingId: z.ZodNullable<z.ZodUUID>;
   }, z.core.$strip>>>;
@@ -10582,8 +10879,8 @@ declare const RiskActionSchema: z.ZodObject<{
     GITHUB_ISSUE: "GITHUB_ISSUE";
   }>;
   status: z.ZodEnum<{
-    RUNNING: "RUNNING";
     SUCCEEDED: "SUCCEEDED";
+    RUNNING: "RUNNING";
     FAILED: "FAILED";
     PENDING: "PENDING";
     UNKNOWN: "UNKNOWN";
@@ -10601,6 +10898,19 @@ declare const RiskActionSchema: z.ZodObject<{
   createdAt: z.ZodISODateTime;
   updatedAt: z.ZodISODateTime;
 }, z.core.$strip>;
+declare const FixPrChecksSchema: z.ZodObject<{
+  state: z.ZodEnum<{
+    PENDING: "PENDING";
+    NONE: "NONE";
+    SUCCESS: "SUCCESS";
+    FAILURE: "FAILURE";
+    UNAVAILABLE: "UNAVAILABLE";
+  }>;
+  total: z.ZodNumber;
+  failed: z.ZodNumber;
+  url: z.ZodNullable<z.ZodURL>;
+}, z.core.$strip>;
+type FixPrChecks = z.infer<typeof FixPrChecksSchema>;
 type RiskActionInput = z.infer<typeof RiskActionInputSchema>;
 type RiskAction = z.infer<typeof RiskActionSchema>;
 declare const AiProviderSchema: z.ZodEnum<{
@@ -10627,6 +10937,7 @@ declare const RepositoryMemoryResponseSchema: z.ZodObject<{
     repositoryId: z.ZodUUID;
     updatedAt: z.ZodISODateTime;
     lessons: z.ZodArray<z.ZodObject<{
+      filePath: z.ZodString;
       severity: z.ZodEnum<{
         HIGH: "HIGH";
         MEDIUM: "MEDIUM";
@@ -10640,7 +10951,6 @@ declare const RepositoryMemoryResponseSchema: z.ZodObject<{
         maintainability: "maintainability";
         testing: "testing";
       }>;
-      filePath: z.ZodString;
       explanation: z.ZodString;
       remediation: z.ZodString;
       id: z.ZodString;
@@ -10684,4 +10994,4 @@ interface StandardsReportFinding extends StandardsFindingInput {
   severity: Severity;
 }
 declare function buildStandardsReport(findings: readonly StandardsReportFinding[], standard: StandardId, analyzers: readonly string[]): StandardsReportBody;
-export { ListPolicyExceptionsQuery as $, Installation as $n, PortfolioStandards as $t, AiFixPreviewInput as A, Suppression as An, SUITES as Ar, CreateEvaluationHttpTargetInput as At, AgentChangeFileSchema as B, ScmOAuthProvider as Bn, SeveritySchema as Br, CreateEvaluationBaselineInput as Bt, WorkStats as C, UpdateOrgSettingsInput as Cn, QUICK_SCAN as Cr, EvaluationReviewAssignmentsQuery as Ct, MONTHLY_FREE_BALANCE_MICRO_USD as D, SuppressFindingInput as Dn, AUDIT_ANALYZER_IDS as Dr, EvaluationReviewTemplate as Dt, FULL_SCAN_PRICE_MICRO_USD as E, ListSuppressionsQuery as En, ANALYZER_CATALOG as Er, EvaluationReviewListItem as Et, TriageFindingsInput as F, CreateAuditInput as Fn, isAuditAnalyzerId as Fr, EvaluationScheduleTrendPoint as Ft, AgentCheckResult as G, RepoMonitoring as Gn, CreateEvaluationRunInput as Gt, AgentCheckEcosystemSchema as H, ScmRepositoriesQuery as Hn, NotificationFeed as Hr, EvaluationBaselineVersion as Ht, AGENT_CHECK_MAX_CHANGE_BYTES as I, CreateAuditInputSchema as In, CATEGORIES as Ir, UpdateEvaluationScheduleInput as It, ScanChangesInput as J, UpdateExecutiveSummaryInput as Jn, EvaluationRunListItemSchema as Jt, AgentCheckResultSchema as K, RepoMonitoringScheduleSchema as Kn, EvaluationRunDetail as Kt, AGENT_CHECK_MAX_FILES as L, ListAuditsQuery as Ln, CategorySchema as Lr, CreateEvaluationProjectInput as Lt, AiReviewSummary as M, AuditMode as Mn, SUITE_INFO as Mr, CreateEvaluationScheduleInput as Mt, TRIAGE_MAX_FINDINGS as N, AuditModeSchema as Nn, Suite as Nr, EVALUATION_RUN_PAGE_SIZE as Nt, formatUsd as O, SuppressFindingsBulkInput as On, AuditAnalyzerId as Or, CreateEvaluationSigningKeyInput as Ot, TriageFindingResult as P, AuditStep as Pn, SuiteSchema as Pr, EvaluationSchedule as Pt, DecidePolicyExceptionInput as Q, InstallUrlResponse as Qn, EvaluationComparison as Qt, AGENT_CHECK_MAX_PACKAGES as R, StepLogs as Rn, FindingStatusSchema as Rr, UpdateEvaluationProjectInput as Rt, WorkPrioritySchema as S, OrgSettings as Sn, PageQuery as Sr, EvaluationReviewAssignments as St, BALANCE_REQUEST_AMOUNTS_MICRO_USD as T, ListFindingsQuery as Tn, Problem as Tr, EvaluationReviewConsensusQuery as Tt, AgentCheckPackage as U, ExecutiveSummarySettings as Un, NotificationPreferences as Ur, AppendEvaluationVersionInput as Ut, AgentCheckEcosystem as V, ScmRemoteRepositories as Vn, isTerminalAuditStatus as Vr, EvaluationBaseline as Vt, AgentCheckPackageSchema as W, OrgMonitoringSettings as Wn, CreateEvaluationDefinitionInput as Wt, ScanChangesResultSchema as X, UpdateRepoMonitoringInput as Xn, EmbeddingComparison as Xt, ScanChangesResult as Y, UpdateOrgMonitoringInput as Yn, EvaluationRunSchema as Yt, DeterministicFix as Z, InstallUrlInput as Zn, RubricComparison as Zt, ReviewDecisionInput as _, SuiteScores as _n, RepoRefsQuery as _r, SaveSyntheticDraftInput as _t, RepositoryMemoryFormatSchema as a, ListOrgPullRequestReviewsQuery as an, MyCredits as ar, RequestPolicyExceptionInput as at, WorkActivity as b, FixFirst as bn, PAGE_LIMIT_MAX as br, CreateEvaluationReviewInput as bt, GIT_HISTORY_CAVEAT as c, PrSupplyExceptionInput as cn, UserPreferences as cr, POLICY_FILE_NAME as ct, IntegrationCapabilities as d, PullRequestReview as dn, repositoryHtmlUrl as dr, ReferralSummary as dt, StandardIdSchema as en, InstallationRepository as er, OrgPolicyException as et, RiskAction as f, ActionPlan as fn, ConnectRepoInput as fr, ReportShare as ft, RequestDecisionInput as g, Report as gn, RepoRefs as gr, ReviewSyntheticDraftInput as gt, ListWorkItemsQuery as h, PdfSection as hn, RepoProvider as hr, CreateSyntheticDraftInput as ht, RepositoryMemoryFormat as i, API_KEY_PATTERN as in, CreditRequest as ir, PolicyValidationResult as it, PlatformAiFixStatus as j, Audit as jn, SUITE_ANALYZERS as jr, UpdateEvaluationHttpTargetInput as jt, AiFixPreview as k, SuppressFindingsBulkResult as kn, AuditAnalyzerIdSchema as kr, ImportEvaluationReportInput as kt, PRIVACY_CAVEAT as l, PrSupplyExceptionRevokeInput as ln, RepoAccessTokenSchema as lr, CreateReportShareInput as lt, AddWorkCommentInput as m, SbomDiff as mn, InstallationRequiredDetailsSchema as mr, SharedReport as mt, StandardId as n, StandardsReportSchema as nn, UpdateOnboardingInput as nr, OrgPolicyVersion as nt, RepositoryMemoryResponse as o, OrgPullRequestReview as on, MeResponse as or, RollbackOrgPolicyInput as ot, RiskActionInput as p, SupplyFeedStatus as pn, DisconnectRepoQuery as pr, RepositoryBadge as pt, CheckPackagesInput as q, RepoMonitoringSchema as qn, EvaluationRunListItem as qt, buildStandardsReport as r, AnalyzerCatalogResponse as rn, CreateCreditRequestInput as rr, OrgPolicyVersionDetail as rt, RepositoryMemoryResponseSchema as s, PrReviewStatusFilterSchema as sn, UpdateUserPreferencesInput as sr, UpdateOrgPolicyInput as st, STANDARD_IDS as t, StandardsReport as tn, OnboardingState as tr, OrgPolicyResponse as tt, AiProviderSchema as u, PrSupplyRefreshInput as un, parseRepoUrl as ur, CreatedReportShare as ut, UpdateWorkItemInput as v, VerificationStatusSchema as vn, Repository as vr, CreateOptimizationInput as vt, WorkStatusSchema as w, Finding as wn, ErrorCode as wr, EvaluationReviewConsensus as wt, WorkItem as x, FixFirstQuery as xn, Page as xr, EvaluationReview as xt, WithdrawDecisionInput as y, VerifyFixInput as yn, UpdateRepoInput as yr, SelectOptimizationCandidateInput as yt, AgentChangeFile as z, ScmConnectionsStatus as zn, SEVERITIES as zr, AppendEvaluationBaselineInput as zt };
+export { DecidePolicyExceptionInput as $, InstallUrlResponse as $n, EvaluationComparison as $t, AiFixPreview as A, SuppressFindingsBulkResult as An, AUDIT_ANALYZER_IDS as Ar, ImportEvaluationReportInput as At, AgentChangeFile as B, ScmConnectionsStatus as Bn, CategorySchema as Br, AppendEvaluationBaselineInput as Bt, WorkPrioritySchema as C, OrgSettings as Cn, PageQuery as Cr, EvaluationReviewAssignments as Ct, FULL_SCAN_PRICE_MICRO_USD as D, ListSuppressionsQuery as Dn, ErrorCode as Dr, EvaluationReviewListItem as Dt, BALANCE_REQUEST_AMOUNTS_MICRO_USD as E, ListFindingsQuery as En, QUICK_SCAN as Er, EvaluationReviewConsensusQuery as Et, TriageFindingResult as F, AuditStep as Fn, SUITE_INFO as Fr, EvaluationSchedule as Ft, AgentCheckPackageSchema as G, OrgMonitoringSettings as Gn, NotificationFeed as Gr, CreateEvaluationDefinitionInput as Gt, AgentCheckEcosystem as H, ScmRemoteRepositories as Hn, SEVERITIES as Hr, EvaluationBaseline as Ht, TriageFindingsInput as I, CreateAuditInput as In, Suite as Ir, EvaluationScheduleTrendPoint as It, CheckPackagesInput as J, RepoMonitoringSchema as Jn, EvaluationRunListItem as Jt, AgentCheckResult as K, RepoMonitoring as Kn, NotificationPreferences as Kr, CreateEvaluationRunInput as Kt, AGENT_CHECK_MAX_CHANGE_BYTES as L, CreateAuditInputSchema as Ln, SuiteSchema as Lr, UpdateEvaluationScheduleInput as Lt, PlatformAiFixStatus as M, Audit as Mn, AuditAnalyzerIdSchema as Mr, UpdateEvaluationHttpTargetInput as Mt, AiReviewSummary as N, AuditMode as Nn, SUITES as Nr, CreateEvaluationScheduleInput as Nt, MONTHLY_FREE_BALANCE_MICRO_USD as O, SuppressFindingInput as On, Problem as Or, EvaluationReviewTemplate as Ot, TRIAGE_MAX_FINDINGS as P, AuditModeSchema as Pn, SUITE_ANALYZERS as Pr, EVALUATION_RUN_PAGE_SIZE as Pt, DeterministicFix as Q, InstallUrlInput as Qn, RubricComparison as Qt, AGENT_CHECK_MAX_FILES as R, ListAuditsQuery as Rn, isAuditAnalyzerId as Rr, CreateEvaluationProjectInput as Rt, WorkItem as S, FixFirstQuery as Sn, Page as Sr, EvaluationReview as St, WorkStatusSchema as T, Finding as Tn, scanPriceMicroUsd as Tr, EvaluationReviewConsensus as Tt, AgentCheckEcosystemSchema as U, ScmRepositoriesQuery as Un, SeveritySchema as Ur, EvaluationBaselineVersion as Ut, AgentChangeFileSchema as V, ScmOAuthProvider as Vn, FindingStatusSchema as Vr, CreateEvaluationBaselineInput as Vt, AgentCheckPackage as W, ExecutiveSummarySettings as Wn, isTerminalAuditStatus as Wr, AppendEvaluationVersionInput as Wt, ScanChangesResult as X, UpdateOrgMonitoringInput as Xn, EvaluationRunSchema as Xt, ScanChangesInput as Y, UpdateExecutiveSummaryInput as Yn, EvaluationRunListItemSchema as Yt, ScanChangesResultSchema as Z, UpdateRepoMonitoringInput as Zn, EmbeddingComparison as Zt, RequestDecisionInput as _, Report as _n, RepoRefs as _r, ReviewSyntheticDraftInput as _t, RepositoryMemoryFormatSchema as a, API_KEY_PATTERN as an, CreditRequest as ar, PolicyValidationResult as at, WithdrawDecisionInput as b, VerifyFixInput as bn, UpdateRepoInput as br, SelectOptimizationCandidateInput as bt, GIT_HISTORY_CAVEAT as c, PrReviewStatusFilterSchema as cn, UpdateUserPreferencesInput as cr, UpdateOrgPolicyInput as ct, FixPrChecks as d, PrSupplyRefreshInput as dn, parseRepoUrl as dr, CreatedReportShare as dt, PortfolioStandards as en, Installation as er, ListPolicyExceptionsQuery as et, IntegrationCapabilities as f, PullRequestReview as fn, repositoryHtmlUrl as fr, ReferralSummary as ft, ListWorkItemsQuery as g, PdfSection as gn, RepoProvider as gr, CreateSyntheticDraftInput as gt, AddWorkCommentInput as h, SbomDiff as hn, InstallationRequiredDetailsSchema as hr, SharedReport as ht, RepositoryMemoryFormat as i, AnalyzerCatalogResponse as in, CreateCreditRequestInput as ir, OrgPolicyVersionDetail as it, AiFixPreviewInput as j, Suppression as jn, AuditAnalyzerId as jr, CreateEvaluationHttpTargetInput as jt, formatUsd as k, SuppressFindingsBulkInput as kn, ANALYZER_CATALOG as kr, CreateEvaluationSigningKeyInput as kt, PRIVACY_CAVEAT as l, PrSupplyExceptionInput as ln, UserPreferences as lr, POLICY_FILE_NAME as lt, RiskActionInput as m, SupplyFeedStatus as mn, DisconnectRepoQuery as mr, RepositoryBadge as mt, StandardId as n, StandardsReport as nn, OnboardingState as nr, OrgPolicyResponse as nt, RepositoryMemoryResponse as o, ListOrgPullRequestReviewsQuery as on, MyCredits as or, RequestPolicyExceptionInput as ot, RiskAction as p, ActionPlan as pn, ConnectRepoInput as pr, ReportShare as pt, AgentCheckResultSchema as q, RepoMonitoringScheduleSchema as qn, NotificationPreferencesView as qr, EvaluationRunDetail as qt, buildStandardsReport as r, StandardsReportSchema as rn, UpdateOnboardingInput as rr, OrgPolicyVersion as rt, RepositoryMemoryResponseSchema as s, OrgPullRequestReview as sn, MeResponse as sr, RollbackOrgPolicyInput as st, STANDARD_IDS as t, StandardIdSchema as tn, InstallationRepository as tr, OrgPolicyException as tt, AiProviderSchema as u, PrSupplyExceptionRevokeInput as un, RepoAccessTokenSchema as ur, CreateReportShareInput as ut, ReviewDecisionInput as v, SuiteScores as vn, RepoRefsQuery as vr, SaveSyntheticDraftInput as vt, WorkStats as w, UpdateOrgSettingsInput as wn, STARTER_ANALYZERS as wr, EvaluationReviewAssignmentsQuery as wt, WorkActivity as x, FixFirst as xn, PAGE_LIMIT_MAX as xr, CreateEvaluationReviewInput as xt, UpdateWorkItemInput as y, VerificationStatusSchema as yn, Repository as yr, CreateOptimizationInput as yt, AGENT_CHECK_MAX_PACKAGES as z, StepLogs as zn, CATEGORIES as zr, UpdateEvaluationProjectInput as zt };

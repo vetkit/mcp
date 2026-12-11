@@ -6,6 +6,7 @@ import {
   InstallationRequiredDetailsSchema,
   MONTHLY_FREE_BALANCE_MICRO_USD,
   QUICK_SCAN,
+  scanPriceMicroUsd,
 } from '#vendor/shared';
 import { z } from 'zod';
 
@@ -57,6 +58,7 @@ const LimitDetailsSchema = z.object({ limit: z.number().int(), resetsAt: z.strin
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const QUICK_CHECKS = QUICK_SCAN.analyzers.join(', ');
 const FULL_SCAN_PRICE = formatUsd(FULL_SCAN_PRICE_MICRO_USD);
+const STARTER_PRICE = formatUsd(scanPriceMicroUsd(QUICK_SCAN.analyzers, true));
 const REQUEST_AMOUNTS = BALANCE_REQUEST_AMOUNTS_MICRO_USD.map((a) => formatUsd(a).replace(/\.00$/, '')).join(
   ', ',
 );
@@ -105,6 +107,19 @@ const issueLines = (issues: readonly { path: string; message: string }[]): strin
   ...(issues.length > MAX_ISSUES ? [`- (${issues.length - MAX_ISSUES} more)`] : []),
 ];
 
+/**
+ * Scopes named by the API's INSUFFICIENT_SCOPE detail ("Missing scope: repos:write" or "Missing scope: one of
+ * audits:write, audits:run"), so the hint can say exactly which one to add. Null when the detail names none.
+ */
+function missingScopes(message: string): string[] | null {
+  const m = /missing scope:\s*(?:one of\s+)?([a-z:\-, ]+)/i.exec(message);
+  const scopes = m?.[1]
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^[a-z-]+:[a-z-]+$/.test(s));
+  return scopes && scopes.length > 0 ? scopes : null;
+}
+
 function hintFor(err: VetkitApiError, ctx: ErrorContext): string | null {
   const keysUrl = `${ctx.appUrl}/settings/api-keys`;
   switch (err.code) {
@@ -115,19 +130,31 @@ function hintFor(err: VetkitApiError, ctx: ErrorContext): string | null {
       return `This API key has been revoked. Create or rotate a key at ${keysUrl}, update VETKIT_API_KEY and restart the MCP server.`;
     case 'API_KEY_EXPIRED':
       return `This API key has expired (rotated keys stay valid for 24 hours). Create or rotate a key at ${keysUrl}, update VETKIT_API_KEY and restart the MCP server.`;
-    case 'INSUFFICIENT_SCOPE':
-      return `The API key is missing a required scope for this tool (needs: ${ctx.scopes.join(', ')}). Create a key with these scopes at ${keysUrl}. If the key already has them, its creator may have lost write access in this organization (for example, demoted to Viewer); a key created by an active member restores them.`;
+    case 'INSUFFICIENT_SCOPE': {
+      const missing = missingScopes(err.message);
+      const list = missing?.join(/one of/i.test(err.message) ? ' or ' : ', ');
+      const newKey = `API key scopes cannot be changed after creation: create a new key at ${keysUrl} with ${list ?? 'these scopes'} checked (the "MCP server" preset has the scopes the repository and audit tools need), set it as VETKIT_API_KEY and restart the MCP server.`;
+      const demoted =
+        'If the key already has them, its creator may have lost write access in this organization (for example, demoted to Viewer); a key created by an active member restores them.';
+      // vetkit_run_audit needs repos:write only to connect a repository that is not in vetkit yet.
+      if (missing?.includes('repos:write') && ctx.scopes.some((s) => s.startsWith('repos:write (only'))) {
+        return `This API key does not have the repos:write scope, which vetkit needs to connect a repository that is not in vetkit yet. ${newKey} Or connect the repository once in the web app (${ctx.appUrl}/repos) and ask again: audits of connected repositories do not need repos:write. ${demoted}`;
+      }
+      return missing
+        ? `This API key does not have the ${list} scope this tool needs. ${newKey} ${demoted}`
+        : `The API key is missing a required scope for this tool (needs: ${ctx.scopes.join(', ')}). ${newKey} ${demoted}`;
+    }
     // Scope problems always arrive as INSUFFICIENT_SCOPE; a plain FORBIDDEN is a role, administrator-session or
     // organization-setting refusal that a new key would not fix.
     case 'FORBIDDEN':
       return `vetkit refused this action for your account's role or organization settings (see the reason above); a new API key with more scopes will not change that. Ask an organization owner or administrator, or check ${ctx.appUrl}.`;
     case 'INSUFFICIENT_CREDITS':
-      return `${insufficientBalanceLine(err.problem.details)}A full scan costs ${FULL_SCAN_PRICE} from the usage balance, charged to the workspace owner for API keys. Run a free Quick Scan instead (vetkit_run_audit with mode "QUICK": ${QUICK_CHECKS} on the latest commit of the default branch), wait for the monthly top-up (at the start of each UTC month a balance below ${MONTHLY_FREE} is restored to ${MONTHLY_FREE}), or have the workspace owner request more balance (${REQUEST_AMOUNTS}) in the vetkit web app (${ctx.appUrl}).`;
+      return `${insufficientBalanceLine(err.problem.details)}Scans are priced by their checks (every check with media files costs ${FULL_SCAN_PRICE}) and charged to the workspace owner for API keys. Choose fewer checks (mode "QUICK" runs ${QUICK_CHECKS} without media files for ${STARTER_PRICE}), wait for the monthly top-up (at the start of each UTC month a balance below ${MONTHLY_FREE} is restored to ${MONTHLY_FREE}), or have the workspace owner request more balance (${REQUEST_AMOUNTS}) in the vetkit web app (${ctx.appUrl}).`;
     case 'SCAN_QUOTA_EXCEEDED': {
       const d = LimitDetailsSchema.safeParse(err.problem.details);
       const reset =
         d.success && d.data.resetsAt ? ` They reset on ${sanitizeLine(d.data.resetsAt.slice(0, 10))}.` : '';
-      return `The workspace owner's free monthly Quick Scans are used up.${reset} Run vetkit_run_audit with mode "FULL" to start a full scan for ${FULL_SCAN_PRICE} from the usage balance.`;
+      return `The workspace owner's free monthly Quick Scans are used up.${reset} Scans are now paid from the usage balance; run vetkit_run_audit again.`;
     }
     case 'ORG_LIMIT_REACHED':
       return `An account can own a limited number of workspaces. Use an existing workspace or delete one you no longer need in the vetkit web app (${ctx.appUrl}).`;
@@ -141,7 +168,7 @@ function hintFor(err: VetkitApiError, ctx: ErrorContext): string | null {
         err.problem.details !== null &&
         (err.problem.details as { mode?: unknown }).mode === 'QUICK';
       return quick
-        ? `A Quick Scan always runs ${QUICK_CHECKS} on the latest commit of the default branch, without media files or AI review. To choose a branch, commit or other checks, run vetkit_run_audit with mode "FULL" (${FULL_SCAN_PRICE}).`
+        ? `This vetkit server still limits Quick Scans to ${QUICK_CHECKS} on the default branch. To choose a branch, commit or other checks, run vetkit_run_audit with mode "FULL".`
         : null;
     }
     case 'SESSION_REQUIRED':
@@ -153,7 +180,7 @@ function hintFor(err: VetkitApiError, ctx: ErrorContext): string | null {
         ? `Rate limit reached. Retry in ${err.retryAfterSeconds} seconds.`
         : 'Rate limit reached. Wait a minute before retrying.';
     case 'AUDIT_CONCURRENCY_LIMIT':
-      return 'Too many audits are already queued or running (one Quick Scan per workspace owner, a few full scans per paying account at a time). Wait for one to finish (vetkit_get_audit) and try again.';
+      return 'Too many audits are already queued or running (a few paid scans per paying account at a time). Wait for one to finish (vetkit_get_audit) and try again.';
     case 'INSTALLATION_REQUIRED': {
       const d = InstallationRequiredDetailsSchema.safeParse(err.problem.details);
       return d.success

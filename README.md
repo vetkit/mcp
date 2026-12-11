@@ -16,7 +16,7 @@
 ## Requirements
 
 - Node.js 20.3 or newer (`npx` must be on your `PATH`)
-- A vetkit API key. Create one in the vetkit app under **Settings → API keys** (<https://app.vetkit.dev/settings/api-keys>). The key is shown **once**. Copy it straight into your MCP client config.
+- A vetkit API key. Create one in the vetkit app under **Settings → API keys** (<https://app.vetkit.dev/settings/api-keys>) and pick the **MCP server** scope preset: it adds `repos:write`, which the agent needs to connect a repository that is not in vetkit yet (the plain default leaves it out). Scopes cannot be changed later, so a key without it has to be replaced. The key is shown **once**. Copy it straight into your MCP client config.
 
 ## Quick start: any local MCP client
 
@@ -35,6 +35,14 @@ Replace the placeholder with your API key. This is a **server definition**, not 
 Clients that only accept **remote HTTP/SSE MCP servers cannot connect directly**. This package does not expose a remote MCP endpoint; the REST API URL is not an MCP server URL.
 
 Treat any configuration containing your key as a secret. Do not commit it; use the client's secure secret storage if available.
+
+## Your first audit
+
+Ask your agent something like _"Audit https://github.com/owner/name with vetkit"_ or _"Audit this repo with vetkit"_.
+
+- **Public repositories** (GitHub, Bitbucket Cloud, GitLab.com) need no GitHub App and no token: the repository is connected and a scan of the starter checks runs ($0.09 from the usage balance).
+- **The repository you are working in:** the agent reads its remote (`git remote get-url origin`) and passes that URL. vetkit audits the code pushed to the provider, not uncommitted local changes (`vetkit_scan_changes` checks those before a commit).
+- **Private GitHub repositories** need the vetkit GitHub App: the tool returns an install link, and you retry after installing it. Or connect the repository with `vetkit_connect_repo` and a fine-grained token with Contents read-only access. Private Bitbucket and GitLab repositories need a token.
 
 ## Client setup
 
@@ -133,8 +141,8 @@ Any client that can launch a stdio server works: run `npx -y @vetkit/mcp` with `
 ## Tools
 
 - `vetkit_list_repos`: Lists connected repositories with their latest grade. Paginated (`limit`, `cursor`). Scopes: `repos:read`.
-- `vetkit_connect_repo`: Connects a repository (`url`: GitHub, Bitbucket Cloud or GitLab.com URL, or `owner/name` for GitHub). Optional `accessToken` connects a private Bitbucket or GitLab repository; the token is stored for later audits. Needs user confirmation. For GitHub App access, a missing installation returns the install URL. Scopes: `repos:write`.
-- `vetkit_run_audit`: Runs an audit. `repo` can be a repository id, `owner/name` for GitHub, or a GitHub, Bitbucket Cloud or GitLab.com URL. A GitHub URL can include `/tree/<branch>`. The repository is connected automatically if needed; connect private Bitbucket or GitLab repositories first with `vetkit_connect_repo` and `accessToken` (this tool does not accept a token). Needs user confirmation. `mode: "QUICK"` is a free Quick Scan (10 per month per workspace owner: `posture`, `gitleaks` and `osv` on the latest commit of the default branch, without media files); `mode: "FULL"` is a full scan that costs $1.00 from the usage balance, charged to the workspace owner for API keys (reserved while it runs, charged only when the complete report is saved; the balance is in US dollars, new accounts start with $10.00 and a balance below $10.00 is topped up to $10.00 each UTC month). Without `mode`, a Quick Scan runs unless `ref`, `suites` or `analyzers` are given. Waits for the result by default (`wait`, `timeoutSeconds` = 600) and sends progress notifications. In a full scan, choose what runs with `suites` (any of `"security"`, `"quality"`, `"sustainability"`, `"ai-risks"`, `"production"`, `"privacy"` and `"git-history"`; selects available checks enabled by default, while explicit `"privacy"` and `"git-history"` include their available opt-in checks) or exact `analyzers` (check ids, see below), which override `suites`. Omitting both uses the repository setting. `excludeAssets: true` skips downloading media files (images, video, audio, 3D models, fonts, design files, PDFs); it defaults to the repository setting. Scopes: `repos:read`, `audits:read`, `audits:run` (or `audits:write`); add `repos:write` only to auto-connect.
+- `vetkit_connect_repo`: Connects a repository (`url`: GitHub, Bitbucket Cloud or GitLab.com URL, or `owner/name` for GitHub). Public repositories connect without the GitHub App or a token. Optional `accessToken` connects a private repository (GitHub fine-grained token with Contents read-only, Bitbucket or GitLab token); the token is stored for later audits. Needs user confirmation. A private GitHub repository without a token or App installation returns the App install URL. Scopes: `repos:write`.
+- `vetkit_run_audit`: Runs an audit. `repo` can be a repository id, `owner/name` for GitHub, or a GitHub, Bitbucket Cloud or GitLab.com URL. A GitHub URL can include `/tree/<branch>`. The repository is connected automatically if needed (public repositories without the GitHub App or a token); a private GitHub repository returns the App install URL, and private repositories can instead be connected first with `vetkit_connect_repo` and `accessToken` (this tool does not accept a token). For the repository open in your editor, pass the URL of its git remote. Needs user confirmation. Every scan is priced by its checks from the usage balance, on any branch, tag or commit: each check costs its share of $1.00, the price of every check with media files (code analysis, git history and media files count twice), charged to the workspace owner for API keys (reserved while it runs, charged only when the complete report is saved; the balance is in US dollars, new accounts start with $10.00 and a balance below $10.00 is topped up to $10.00 each UTC month). `mode: "QUICK"` runs the starter checks (`posture`, `gitleaks`, `osv` and `vibe-stack`) without media files for $0.09; `mode: "FULL"` runs the repository's default checks or the ones you choose. Without `mode`, QUICK is used unless `ref`, `suites` or `analyzers` are given. Waits for the result by default (`wait`, `timeoutSeconds` = 600) and sends progress notifications. In FULL mode, choose what runs with `suites` (any of `"security"`, `"quality"`, `"sustainability"`, `"ai-risks"`, `"production"`, `"privacy"` and `"git-history"`; selects available checks enabled by default, while explicit `"privacy"` and `"git-history"` include their available opt-in checks) or exact `analyzers` (check ids, see below), which override `suites`. Omitting both uses the repository setting. `excludeAssets: true` skips downloading media files (images, video, audio, 3D models, fonts, design files, PDFs); it defaults to the repository setting. Scopes: `repos:read`, `audits:read`, `audits:run` (or `audits:write`); add `repos:write` only to auto-connect.
 - `vetkit_list_checks`: The checks vetkit can run, grouped by suite, with the tool and version each uses, whether it is available on the server and which run by default. Scopes: `audits:read`.
 - `vetkit_get_audit`: Status, applicable overall and per-suite grades, score, finding counts and per-check progress (with metrics such as duplication % and average complexity) of an audit. Scopes: `audits:read`.
 - `vetkit_list_findings`: Findings of an audit, filterable by `severity`, `suite` (`SECURITY` / `QUALITY` / `SUSTAINABILITY` / `AI_RISKS` / `PRODUCTION` / `PRIVACY` / `GIT_HISTORY`), `category` and `status` (`NEW` / `EXISTING`), paginated. Returns a compact table, plus full details (message, redacted snippet, remediation, references) as structured content. Scopes: `findings:read`.
@@ -190,7 +198,7 @@ Every tool returns readable text. All tools except `vetkit_get_report` also retu
 
 **Attack-path lens:** new full JS/TS security audits include bounded endpoint → authorization → sensitive-operation hypotheses in `vetkit_get_report` JSON/Markdown, with evidence and uncertainty on every link. These are not verified attacks and do not add scored findings. Historical/quick-scan/failed/limited reports are not safety verdicts. SARIF stores the lens in run properties, not new results. If `maxChars` truncates the report, raise the limit or open the full report before drawing conclusions.
 
-**Recommended key scopes for repository audits and AI Evaluations:** `repos:read`, `repos:write`, `audits:read`, `audits:write`, `findings:read`, `reports:read`. Starting and cancelling AI Evaluation runs require `audits:write`. Updating work items and suppressing findings require `findings:write`.
+**Recommended key scopes for repository audits and AI Evaluations:** `repos:read`, `repos:write`, `audits:read`, `audits:write`, `findings:read`, `reports:read`. This is the **MCP server** preset in the key dialog. Starting and cancelling AI Evaluation runs require `audits:write`. Updating work items and suppressing findings require `findings:write`.
 
 For repository audits alone, use `audits:run` instead of `audits:write`: it allows starting audits without granting audit cancellation, deletion or AI provider verification. `repos:write` is needed only when connecting a new repository; already-connected repositories need `repos:read`. Keep `audits:read` to select checks and follow progress, and `findings:read` / `reports:read` to inspect results. Existing keys with `audits:write` continue to work.
 
@@ -222,16 +230,16 @@ For Cursor and other clients without hooks, add a rule telling the agent to call
 
 ### Long-running audits
 
-An audit usually finishes in 1–3 minutes. `vetkit_run_audit` polls every 3 seconds and sends MCP progress notifications while it waits. Some clients stop tool calls after a fixed time (for example, Claude Code respects `MCP_TOOL_TIMEOUT`). If yours does, pass `wait: false` and poll with `vetkit_get_audit`. When `timeoutSeconds` runs out, the audit keeps running and the tool returns `outcome: "still_running"`.
+How long an audit takes depends on the repository's size and the checks selected. Each run stops at the 20-minute limit; time waiting in the queue and automatic retries after a temporary error are not included. `vetkit_run_audit` polls every 3 seconds and sends MCP progress notifications while it waits. Some clients stop tool calls after a fixed time (for example, Claude Code respects `MCP_TOOL_TIMEOUT`). If yours does, pass `wait: false` and poll with `vetkit_get_audit`. When `timeoutSeconds` runs out, the audit keeps running and the tool returns `outcome: "still_running"`.
 
 ## Errors
 
 API errors come back as tool results with `isError: true`. Each one carries the HTTP status, the vetkit error code, the detail message, the request id and a hint. For example:
 
 - `401 API_KEY_REVOKED` / `API_KEY_EXPIRED` / `API_KEY_INVALID`: the key no longer works. Create or rotate one at <https://app.vetkit.dev/settings/api-keys>, update `VETKIT_API_KEY` and restart the server. After a rotation, the old key stays valid for 24 hours.
-- `403 INSUFFICIENT_SCOPE`: the key lacks a scope the tool needs (see the table above).
+- `403 INSUFFICIENT_SCOPE`: the key lacks a scope the tool needs; the hint names it. Scopes cannot be added to an existing key: create a new key (the **MCP server** preset covers the repository and audit tools), update `VETKIT_API_KEY` and restart the server. If only `repos:write` is missing, you can also connect the repository once in the web app; audits of connected repositories do not need it.
 - `409 AUDIT_CONCURRENCY_LIMIT` / `429 RATE_LIMITED`: wait and retry (the hint says how long when the API sends `Retry-After`).
-- `INSTALLATION_REQUIRED`: returned as a normal result with the GitHub App install URL, not as an error.
+- `INSTALLATION_REQUIRED`: returned as a normal result with the GitHub App install URL, not as an error. It only appears for a GitHub repository vetkit cannot read without access (private, missing or misspelled); public repositories connect without the App.
 - `422 ANALYZER_UNAVAILABLE`: a check in `analyzers` cannot run on this server (for example `ai-signal` when it is disabled). Use `vetkit_list_checks`, or pass `suites`, which picks available checks enabled by default, plus available opt-in checks when `privacy` or `git-history` is explicitly selected.
 
 - An audit that fails with `REPO_TOO_LARGE` is usually full of media files. Run it again with `excludeAssets: true`.

@@ -948,7 +948,7 @@ describe('vetkit_run_audit', () => {
     });
     expect(res.isError).toBe(true);
     expect(textOf(res)).toContain(
-      'A Quick Scan always runs posture, gitleaks, osv, vibe-stack; suites need mode "FULL"',
+      'Mode "QUICK" runs the starter checks (posture, gitleaks, osv, vibe-stack); suites need mode "FULL"',
     );
     expect(created).toBe(false);
     await h.close();
@@ -1013,7 +1013,7 @@ describe('vetkit_run_audit', () => {
     expect(text).toContain(
       'This needs $1.00 of usage balance; $0.50 available ($1.00 reserved by scans still queued or running).',
     );
-    expect(text).toContain('A full scan costs $1.00 from the usage balance');
+    expect(text).toContain('every check with media files costs $1.00');
     expect(text).toContain('mode "QUICK"');
     expect(text).toContain('a balance below $10.00 is restored to $10.00');
     expect(text).toContain('request more balance ($5, $10, $25)');
@@ -1105,28 +1105,143 @@ describe('vetkit_run_audit', () => {
 
   it('connects an unknown repo and surfaces INSTALLATION_REQUIRED as a non-error with the install URL', async () => {
     const installUrl = 'https://github.com/apps/vetkit/installations/new?state=abc';
-    let connectBody: unknown;
+    const connectBodies: unknown[] = [];
     msw.use(
       http.get(`${ORG}/repos`, () => HttpResponse.json({ items: [], nextCursor: null })),
       http.post(`${ORG}/repos`, async ({ request }) => {
-        connectBody = await request.json();
-        return HttpResponse.json(
-          problem(409, 'INSTALLATION_REQUIRED', 'GitHub App not installed', {
-            installUrl,
-            owner: 'octo',
-            fullName: 'octo/app',
-          }),
-          { status: 409 },
-        );
+        const body = (await request.json()) as { access?: string };
+        connectBodies.push(body);
+        // The App path refuses; the keyless public check then finds no public repository (private or missing).
+        return body.access === 'manual'
+          ? HttpResponse.json(
+              problem(409, 'REPO_ACCESS_TOKEN_REQUIRED', 'octo/app is private or does not exist', {
+                fullName: 'octo/app',
+              }),
+              { status: 409 },
+            )
+          : HttpResponse.json(
+              problem(409, 'INSTALLATION_REQUIRED', 'GitHub App not installed', {
+                installUrl,
+                owner: 'octo',
+                fullName: 'octo/app',
+              }),
+              { status: 409 },
+            );
       }),
     );
     const h = await connect({ orgId: ORG_ID });
     const res = await h.client.callTool({ name: 'vetkit_run_audit', arguments: { repo: 'octo/app' } });
     expect(res.isError, textOf(res)).toBeFalsy();
-    expect(connectBody).toEqual({ url: 'https://github.com/octo/app' });
+    expect(connectBodies).toEqual([
+      { url: 'https://github.com/octo/app' },
+      { url: 'https://github.com/octo/app', access: 'manual' },
+    ]);
     expect(textOf(res)).toContain(installUrl);
+    expect(textOf(res)).toContain('Public GitHub repositories connect without the vetkit GitHub App');
+    expect(textOf(res)).toContain('accessToken');
     expect(res.structuredContent).toEqual({ outcome: 'installation_required', audit: null, installUrl });
     await h.close();
+  });
+
+  it('audits a public GitHub repository without the GitHub App, like the web connect form', async () => {
+    const connectBodies: unknown[] = [];
+    const auditBodies: unknown[] = [];
+    msw.use(
+      http.get(`${ORG}/repos`, () => HttpResponse.json({ items: [], nextCursor: null })),
+      http.post(`${ORG}/repos`, async ({ request }) => {
+        const body = (await request.json()) as { access?: string };
+        connectBodies.push(body);
+        return body.access === 'manual'
+          ? HttpResponse.json(repo({ installationId: null, accessMode: 'manual' }), { status: 201 })
+          : HttpResponse.json(
+              problem(409, 'INSTALLATION_REQUIRED', 'GitHub App not installed', {
+                installUrl: 'https://github.com/apps/vetkit/installations/new',
+                owner: 'acme',
+                fullName: 'acme/api',
+              }),
+              { status: 409 },
+            );
+      }),
+      http.post(`${ORG}/audits`, async ({ request }) => {
+        auditBodies.push(await request.json());
+        return HttpResponse.json(audit(), { status: 202 });
+      }),
+    );
+    const h = await connect({ orgId: ORG_ID });
+    try {
+      const res = await h.client.callTool({
+        name: 'vetkit_run_audit',
+        arguments: { repo: 'https://github.com/acme/api', wait: false },
+      });
+      expect(res.isError, textOf(res)).toBeFalsy();
+      expect(connectBodies).toEqual([
+        { url: 'https://github.com/acme/api' },
+        { url: 'https://github.com/acme/api', access: 'manual' },
+      ]);
+      expect(auditBodies).toEqual([{ repositoryId: REPO_ID, mode: 'QUICK' }]);
+      expect(res.structuredContent).toMatchObject({ outcome: 'started', installUrl: null });
+      expect(textOf(res)).not.toContain('install');
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('surfaces other errors of the keyless public connection instead of asking to install the App', async () => {
+    msw.use(
+      http.get(`${ORG}/repos`, () => HttpResponse.json({ items: [], nextCursor: null })),
+      http.post(`${ORG}/repos`, async ({ request }) => {
+        const body = (await request.json()) as { access?: string };
+        return body.access === 'manual'
+          ? HttpResponse.json(problem(403, 'REPO_LIMIT_REACHED', 'limit', { limit: 3 }), { status: 403 })
+          : HttpResponse.json(
+              problem(409, 'INSTALLATION_REQUIRED', 'GitHub App not installed', {
+                installUrl: 'https://github.com/apps/vetkit/installations/new',
+                owner: 'acme',
+                fullName: 'acme/api',
+              }),
+              { status: 409 },
+            );
+      }),
+    );
+    const h = await connect({ orgId: ORG_ID });
+    try {
+      const res = await h.client.callTool({ name: 'vetkit_run_audit', arguments: { repo: 'acme/api' } });
+      expect(res.isError).toBe(true);
+      expect(textOf(res)).toContain('REPO_LIMIT_REACHED');
+      expect(textOf(res)).toContain('(3)');
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('tells a new MCP user exactly which scope to add when connecting a repository needs repos:write', async () => {
+    let audits = 0;
+    msw.use(
+      http.get(`${ORG}/repos`, () => HttpResponse.json({ items: [], nextCursor: null })),
+      http.post(`${ORG}/repos`, () =>
+        HttpResponse.json(problem(403, 'INSUFFICIENT_SCOPE', 'Missing scope: repos:write'), { status: 403 }),
+      ),
+      http.post(`${ORG}/audits`, () => {
+        audits++;
+        return HttpResponse.json(audit(), { status: 202 });
+      }),
+    );
+    const h = await connect({ orgId: ORG_ID });
+    try {
+      const res = await h.client.callTool({ name: 'vetkit_run_audit', arguments: { repo: 'acme/api' } });
+      expect(res.isError).toBe(true);
+      const text = textOf(res);
+      expect(text).toContain('403 INSUFFICIENT_SCOPE');
+      expect(text).toContain('does not have the repos:write scope');
+      expect(text).toContain('connect a repository that is not in vetkit yet');
+      expect(text).toContain(`${APP}/settings/api-keys`);
+      expect(text).toContain('"MCP server" preset');
+      expect(text).toContain(`${APP}/repos`);
+      expect(text).not.toContain('install');
+      expect(audits).toBe(0);
+    } finally {
+      await h.close();
+    }
   });
 
   it('rejects input that is not a repository reference', async () => {
@@ -1254,6 +1369,43 @@ describe('vetkit_connect_repo', () => {
     expect(res.isError, textOf(res)).toBeFalsy();
     expect(res.structuredContent).toMatchObject({ outcome: 'connected', repository: { id: REPO_ID } });
     await h.close();
+  });
+
+  it('connects a public GitHub repository without the GitHub App', async () => {
+    const bodies: unknown[] = [];
+    msw.use(
+      http.post(`${ORG}/repos`, async ({ request }) => {
+        const body = (await request.json()) as { access?: string };
+        bodies.push(body);
+        return body.access === 'manual'
+          ? HttpResponse.json(repo({ installationId: null, accessMode: 'manual' }), { status: 201 })
+          : HttpResponse.json(
+              problem(409, 'INSTALLATION_REQUIRED', 'install first', {
+                installUrl: 'https://github.com/apps/vetkit/installations/new',
+                owner: 'acme',
+                fullName: 'acme/api',
+              }),
+              { status: 409 },
+            );
+      }),
+      http.get(`${ORG}/repos`, () => HttpResponse.json({ items: [], nextCursor: null })),
+    );
+    const h = await connect({ orgId: ORG_ID });
+    try {
+      const res = await h.client.callTool({ name: 'vetkit_connect_repo', arguments: { url: 'acme/api' } });
+      expect(res.isError, textOf(res)).toBeFalsy();
+      expect(bodies).toEqual([
+        { url: 'https://github.com/acme/api' },
+        { url: 'https://github.com/acme/api', access: 'manual' },
+      ]);
+      expect(res.structuredContent).toMatchObject({
+        outcome: 'connected',
+        repository: { id: REPO_ID },
+        installUrl: null,
+      });
+    } finally {
+      await h.close();
+    }
   });
 
   it('returns the install URL on INSTALLATION_REQUIRED', async () => {

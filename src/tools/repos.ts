@@ -14,7 +14,7 @@ import { formatRepoRow, sanitizeLine, table, untrusted } from '../format.js';
 import { ConnectRepoOutputSchema, ListReposOutputSchema, toRepoOutput } from '../schemas.js';
 
 import { RepoIdOrRef, Limit, Cursor } from './context.js';
-import { findRepoByFullName, installRequired, installText } from './repo-lookup.js';
+import { connectPublicGithubRepo, findRepoByFullName, installRequired, installText } from './repo-lookup.js';
 
 import type { ToolContext } from './context.js';
 
@@ -39,7 +39,7 @@ export function registerRepoTools(ctx: ToolContext): void {
     {
       title: 'List vetkit repositories',
       description:
-        'List GitHub and Bitbucket Cloud repositories connected to your vetkit organization, with their latest audit grade. Paginated: pass nextCursor back as cursor for more.',
+        'List GitHub, Bitbucket Cloud and GitLab.com repositories connected to your vetkit organization, with their latest audit grade. Paginated: pass nextCursor back as cursor for more.',
       inputSchema: { limit: Limit, cursor: Cursor },
       outputSchema: ListReposOutputSchema,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -59,7 +59,7 @@ export function registerRepoTools(ctx: ToolContext): void {
         page.items.length === 0
           ? cursor
             ? 'No more repositories.'
-            : 'No repositories are connected yet. Use vetkit_connect_repo (or vetkit_run_audit) with a GitHub or Bitbucket Cloud URL to add one.'
+            : 'No repositories are connected yet. Use vetkit_connect_repo (or vetkit_run_audit) with a GitHub, Bitbucket Cloud or GitLab.com URL to add one.'
           : untrusted(
               [
                 `${page.items.length} repositor${page.items.length === 1 ? 'y' : 'ies'}:`,
@@ -90,7 +90,7 @@ export function registerRepoTools(ctx: ToolContext): void {
     {
       title: 'Connect a GitHub, Bitbucket or GitLab repository',
       description:
-        'Connect a GitHub, Bitbucket Cloud or GitLab.com repository to vetkit. Accepts a GitHub, Bitbucket Cloud or GitLab.com URL, or "owner/name" (GitHub). Private Bitbucket and GitLab repositories need a repository access token, which is stored for later audits. If the GitHub App is not installed, returns an install URL. Connecting an already-connected repository is a no-op.',
+        'Connect a GitHub, Bitbucket Cloud or GitLab.com repository to vetkit (needs the repos:write scope). Accepts a GitHub, Bitbucket Cloud or GitLab.com URL, or "owner/name" (GitHub). Public repositories connect without the vetkit GitHub App or a token. A private repository needs a repository access token, which is stored for later audits, or for GitHub the vetkit GitHub App: when neither gives access, the result contains the App install URL. Connecting an already-connected repository is a no-op.',
       inputSchema: {
         url: z
           .string()
@@ -99,7 +99,7 @@ export function registerRepoTools(ctx: ToolContext): void {
           .max(500)
           .describe('GitHub, Bitbucket Cloud or GitLab.com repository URL, or "owner/name" for GitHub'),
         accessToken: RepoAccessTokenSchema.optional().describe(
-          'Repository access token for a private Bitbucket or GitLab repository',
+          'Repository access token for a private repository (GitHub fine-grained token with Contents read-only, Bitbucket or GitLab token). Not needed for public repositories.',
         ),
       },
       outputSchema: ConnectRepoOutputSchema,
@@ -136,6 +136,9 @@ export function registerRepoTools(ctx: ToolContext): void {
           ? await api.getRepo(orgId, info.repositoryId)
           : await findRepoByFullName(api, orgId, parsed.fullName, parsed.provider, extra.signal);
         if (existing) return connectedResult(existing);
+        // A public repository connects without the App, like the web form.
+        const publicRepo = await connectPublicGithubRepo(api, orgId, parsed.fullName);
+        if (publicRepo) return connectedResult(publicRepo);
         return {
           content: [{ type: 'text', text: installText(appUrl, parsed.fullName, info) }],
           structuredContent: {

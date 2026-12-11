@@ -3,6 +3,7 @@ import {
   InstallationRequiredDetailsSchema,
   PAGE_LIMIT_MAX,
   parseRepoUrl,
+  repositoryHtmlUrl,
   type RepoProvider,
   type Repository,
 } from '#vendor/shared';
@@ -68,12 +69,34 @@ export const installText = (
   info: { installUrl: string | null; owner: string | null },
 ): string =>
   [
-    `The vetkit GitHub App is not installed for ${info.owner ? `"${sanitizeLine(info.owner)}"` : "this repository's owner"}, so ${sanitizeLine(target)} cannot be connected yet.`,
-    info.installUrl
-      ? `Ask the user to open this link and install the app (granting access to the repository): ${sanitizeLine(info.installUrl)}`
-      : `Ask the user to install the vetkit GitHub App from ${appUrl}/repos.`,
-    'Once installed, call this tool again.',
+    `vetkit cannot read ${sanitizeLine(target)} without access: it is private, does not exist, or the name is wrong. Public GitHub repositories connect without the vetkit GitHub App, so check the name first.`,
+    `For a private repository, ${
+      info.installUrl
+        ? `ask the user to install the vetkit GitHub App on ${info.owner ? `"${sanitizeLine(info.owner)}"` : "the repository's owner"} with access to the repository: ${sanitizeLine(info.installUrl)}`
+        : `ask the user to install the vetkit GitHub App from ${appUrl}/repos`
+    }, then call this tool again.`,
+    'Alternatively, connect it with vetkit_connect_repo and a GitHub accessToken that can read its code (fine-grained token with Contents read-only).',
   ].join('\n');
+
+/**
+ * After the GitHub App path refused a repository with INSTALLATION_REQUIRED, connects it without the App the
+ * way the web "connect repository" form does: with `access: 'manual'` and no token, the server verifies the
+ * repository on GitHub anonymously and connects it only if it is public (an installation that covers it still
+ * wins). Returns null when the repository is private or does not exist, so the caller shows the install link.
+ */
+export async function connectPublicGithubRepo(
+  api: Pick<VetkitApi, 'connectRepo'>,
+  orgId: string,
+  fullName: string,
+): Promise<Repository | null> {
+  try {
+    return await api.connectRepo(orgId, { url: repositoryHtmlUrl('GITHUB', fullName), access: 'manual' });
+  } catch (err) {
+    if (isApiError(err, 'REPO_ACCESS_TOKEN_REQUIRED') || isApiError(err, 'INSTALLATION_REQUIRED'))
+      return null;
+    throw err;
+  }
+}
 
 export async function findRepoByFullName(
   api: Pick<VetkitApi, 'listRepos'>,
